@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { loadScript } from '@paypal/paypal-js';
 import { CartItem, Currency, ShippingDetails, Order } from '../types';
 import { AlertCircle, RefreshCw, CreditCard, ShieldCheck, HelpCircle } from 'lucide-react';
-import { saveOrderToFirestore, deductInventoryInFirestore } from '../services/firestoreOrders';
+import { saveOrderToFirestore, deductInventoryInFirestore, validateStockInFirestore } from '../services/firestoreOrders';
 import { sendOrderEmailNotification, markOrderEmailDispatched } from '../services/orderEmail';
 
 interface PayPalButtonProps {
@@ -140,6 +140,18 @@ export const PayPalButton: React.FC<PayPalButtonProps> = ({
           // 1. Order Creation (Supports Server Proxy + Direct PayPal SDK fallback)
           createOrder: async (_data: any, actions: any) => {
             setIsProcessing(true);
+
+            // Live Firestore stock verification before creating PayPal payment
+            try {
+              const stockCheck = await validateStockInFirestore(itemsRef.current);
+              if (!stockCheck.available) {
+                throw new Error(stockCheck.error || 'Selected glove size is out of stock.');
+              }
+            } catch (stockErr: any) {
+              setIsProcessing(false);
+              onError(stockErr?.message || 'Selected glove size is no longer available.');
+              throw stockErr;
+            }
 
             // Attempt backend server creation first
             try {
@@ -362,6 +374,17 @@ export const PayPalButton: React.FC<PayPalButtonProps> = ({
                       localStorage.setItem('oci_orders_store', JSON.stringify(localUpdated));
                     } catch {}
 
+                    // Sync verified server-captured order & deduct stock in Firestore (idempotent per orderId)
+                    try {
+                      await saveOrderToFirestore(captureResult.order);
+                      await deductInventoryInFirestore(
+                        captureResult.order.items || itemsRef.current,
+                        captureResult.order.orderId
+                      );
+                    } catch (fsErr) {
+                      console.warn('Firestore cloud sync notice:', fsErr);
+                    }
+
                     if (captureResult.emailDispatched === true) {
                       markOrderEmailDispatched(captureResult.order.orderId);
                     } else {
@@ -421,6 +444,7 @@ export const PayPalButton: React.FC<PayPalButtonProps> = ({
                     shippingDetails: { ...shippingRef.current },
                     deliveryMethod: 'Tracked Express Delivery',
                     paymentMethod: activeTab === 'card' ? 'card' : 'paypal',
+                    appliedPromo: promoRef.current || undefined,
                   };
 
                   // Securely sync verified order to server database and local store backup
@@ -430,10 +454,10 @@ export const PayPalButton: React.FC<PayPalButtonProps> = ({
                     localStorage.setItem('oci_orders_store', JSON.stringify(localUpdated));
                   } catch {}
 
-                  // Real-time Firestore Cloud Sync (ensures order shows in Dispatch Hub and sizes decrement)
+                  // Real-time Firestore Cloud Sync (ensures order shows in Dispatch Hub and sizes decrement once)
                   try {
                     await saveOrderToFirestore(verifiedOrder);
-                    await deductInventoryInFirestore(verifiedOrder.items);
+                    await deductInventoryInFirestore(verifiedOrder.items, verifiedOrder.orderId);
                   } catch (fsErr) {
                     console.warn('Firestore cloud sync notice:', fsErr);
                   }
@@ -510,6 +534,7 @@ export const PayPalButton: React.FC<PayPalButtonProps> = ({
                   shippingDetails: { ...shippingRef.current },
                   deliveryMethod: 'Tracked Express Delivery',
                   paymentMethod: activeTab === 'card' ? 'card' : 'paypal',
+                  appliedPromo: promoRef.current || undefined,
                 };
 
                 try {
@@ -521,7 +546,7 @@ export const PayPalButton: React.FC<PayPalButtonProps> = ({
                 // Real-time Firestore Cloud Sync
                 try {
                   await saveOrderToFirestore(verifiedOrder);
-                  await deductInventoryInFirestore(verifiedOrder.items);
+                  await deductInventoryInFirestore(verifiedOrder.items, verifiedOrder.orderId);
                 } catch (fsErr) {
                   console.warn('Firestore cloud sync notice:', fsErr);
                 }

@@ -112,6 +112,19 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const [isZoomed, setIsZoomed] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
+  useEffect(() => {
+    setCurrentSlide(0);
+    if (product?.sizes && Array.isArray(product.sizes)) {
+      const sSize = product.sizes.find((s) => s.size === 'S');
+      if (sSize && sSize.stockCount > 0) {
+        setSelectedSize('S');
+        return;
+      }
+      const available = product.sizes.find((s) => s.stockCount > 0);
+      setSelectedSize(available ? available.size : 'S');
+    }
+  }, [product.id]);
+
   // Discount code entry state
   const [discountInput, setDiscountInput] = useState('');
   const [discountError, setDiscountError] = useState<string | null>(null);
@@ -428,7 +441,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                       {formatPrice(originalComparePrice * quantity, currency)}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-[#e5b338] text-black text-xs font-black uppercase tracking-wider shadow-sm">
-                      SALE • SAVE 35%
+                      SALE • SAVE {Math.max(0, Math.round(((originalComparePrice - basePrice) / originalComparePrice) * 100))}%
                     </span>
                   </>
                 )}

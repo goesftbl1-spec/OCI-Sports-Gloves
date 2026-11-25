@@ -13,39 +13,62 @@ export function getCurrencySymbol(currency?: Currency | string): string {
   return '€';
 }
 
+export function formatSizeLabel(rawSize?: string): string {
+  const clean = String(rawSize || '').trim();
+  if (clean === 'S') return 'S (Small)';
+  if (clean === 'M') return 'M (Medium)';
+  if (clean === 'L') return 'L (Large)';
+  return clean || 'Not Specified';
+}
+
 export function formatOrderSizesSummary(items: CartItem[] = []): string {
   if (!Array.isArray(items) || items.length === 0) {
     return 'Size Not Specified';
   }
   return items
     .map((it) => {
-      const size = it?.selectedSize || 'N/A';
+      const size = formatSizeLabel(it?.selectedSize || (it as any)?.size);
       const qty = Number(it?.quantity || 1);
       return `Size ${size} x${qty}`;
     })
     .join(', ');
 }
 
+export function formatOrderSizeBoughtByProduct(items: CartItem[] = []): string {
+  if (!Array.isArray(items) || items.length === 0) {
+    return 'Size Not Specified';
+  }
+  return items
+    .map((it) => {
+      const name = it?.product?.name || 'OCI Match Gloves';
+      const size = formatSizeLabel(it?.selectedSize || (it as any)?.size);
+      const qty = Number(it?.quantity || 1);
+      return `${name}: Size ${size} (Qty ${qty})`;
+    })
+    .join(' | ');
+}
+
 export function formatOrderItemsDetailed(items: CartItem[] = []): string {
   if (!Array.isArray(items) || items.length === 0) {
-    return '1x ELITE 1.0 GLOVES';
+    return '1x OCI Match Gloves';
   }
   return items
     .map((it) => {
       const qty = Number(it?.quantity || 1);
-      const name = it?.product?.name || 'ELITE 1.0 GLOVES';
-      const size = it?.selectedSize || 'N/A';
+      const name = it?.product?.name || 'OCI Match Gloves';
+      const size = formatSizeLabel(it?.selectedSize || (it as any)?.size);
       const cut = it?.selectedCut ? `, ${it.selectedCut}` : '';
       const pers = it?.personalization?.enabled
         ? ` [Foil: "${it.personalization.text || ''}" - ${it.personalization.color || 'Gold'}]`
         : '';
-      return `${qty}x ${name} — Size: ${size}${cut}${pers}`;
+      return `${qty}x ${name} — Size Bought: ${size}${cut}${pers}`;
     })
     .join(' | ');
 }
 
 export function buildOrderEmailPayload(order: Order) {
   const sizesSummary = formatOrderSizesSummary(order.items);
+  const sizeBought = formatOrderSizeBoughtByProduct(order.items);
   const itemsDetailed = formatOrderItemsDetailed(order.items);
   const symbol = getCurrencySymbol(order.currency);
   const totalFormatted = `${symbol}${Number(order.total || 0).toFixed(2)}`;
@@ -54,6 +77,7 @@ export function buildOrderEmailPayload(order: Order) {
     _subject: `New OCI Order #${order.orderId} (${sizesSummary}) - ${totalFormatted}`,
     _template: 'table',
     _captcha: 'false',
+    SizeBought: sizeBought,
     GloveSize: sizesSummary,
     ItemsOrdered: itemsDetailed,
     OrderID: order.orderId,

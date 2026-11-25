@@ -32,6 +32,11 @@ import {
   LIVE_PAYPAL_CLIENT_ID
 } from '../constants';
 import { sendOrderEmailNotification, markOrderEmailDispatched } from '../services/orderEmail';
+import {
+  saveOrderToFirestore,
+  deductInventoryInFirestore,
+  validateStockInFirestore,
+} from '../services/firestoreOrders';
 
 export { LIVE_PAYPAL_CLIENT_ID };
 
@@ -53,7 +58,7 @@ interface CheckoutModalProps {
   appliedPromo: string | null;
   onApplyPromo?: (code: string) => boolean;
   onRemovePromo?: () => void;
-  onOrderCompleted: (order: Order) => void;
+  onOrderCompleted: (order: Order) => void | Promise<void>;
   onClearCart: () => void;
   onOpenStaffPortal?: () => void;
 }
@@ -231,7 +236,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setPaymentCancelled(false);
   };
 
-  const handlePaymentSuccess = (order: Order) => {
+  const handlePaymentSuccess = async (order: Order) => {
     const enrichedOrder: Order = {
       ...order,
       items,
@@ -240,7 +245,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       total: grandTotal,
     };
     setConfirmedOrder(enrichedOrder);
-    onOrderCompleted(enrichedOrder);
+    await Promise.resolve(onOrderCompleted(enrichedOrder));
     onClearCart();
     setStep('confirmed');
   };
@@ -260,6 +265,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setGiveawayError(null);
 
     try {
+      // 0. Live stock validation before claiming giveaway
+      const stockCheck = await validateStockInFirestore(items);
+      if (!stockCheck.available) {
+        setGiveawayError(stockCheck.error || 'Selected glove size is currently sold out.');
+        setIsProcessing(false);
+        return;
+      }
       // 1. Verify code is still unredeemed on server
       try {
         const checkRes = await fetch('/api/promos/check/G1VEAWAY013');
@@ -363,8 +375,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         localStorage.setItem('oci_orders_store', JSON.stringify(updated));
       } catch {}
 
+      // Persist order and decrement live inventory in Firestore before completing
+      try {
+        await saveOrderToFirestore(giveawayOrder);
+        await deductInventoryInFirestore(giveawayOrder.items, giveawayOrder.orderId);
+      } catch (fsErr) {
+        console.warn('Firestore giveaway sync notice:', fsErr);
+      }
+
       // 5. Complete order
-      handlePaymentSuccess(giveawayOrder);
+      await handlePaymentSuccess(giveawayOrder);
     } catch (e: any) {
       console.error('Failed to claim giveaway:', e);
       const msg = String(e?.message || '');

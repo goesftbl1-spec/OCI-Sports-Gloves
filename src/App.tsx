@@ -17,16 +17,17 @@ import { OrderDetailsPage } from './components/OrderDetailsPage';
 import { CollectionPage } from './components/CollectionPage';
 import { Lock } from 'lucide-react';
 
-import { SINGLE_PRODUCT, REVIEWS } from './data/mockData';
+import { SINGLE_PRODUCT, RDZN1_WHITEOUTS_PRODUCT, REVIEWS } from './data/mockData';
 import { Product, CartItem, GloveSize, Currency, Review, Order } from './types';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  subscribeInventory,
+  subscribeProductInventory,
   subscribeOrders,
   deductInventoryInFirestore,
   saveOrderToFirestore,
   subscribeProductVisibility,
-  setProductVisibilityInFirestore
+  setProductVisibilityInFirestore,
+  hasOrderInventoryBeenDeducted
 } from './services/firestoreOrders';
 import {
   hasOrderEmailBeenDispatched,
@@ -50,22 +51,53 @@ export default function App() {
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
   const [discountPercentage, setDiscountPercentage] = useState<number>(0);
   const [reviews, setReviews] = useState<Review[]>(REVIEWS);
-  const [selectedProduct, setSelectedProduct] = useState<Product>(SINGLE_PRODUCT);
+  const [selectedProduct, setSelectedProduct] = useState<Product>(RDZN1_WHITEOUTS_PRODUCT);
 
-  // Exact inventory tracking: 2 Small left, Medium sold out, Large sold out
-  const [inventory, setInventory] = useState<Record<GloveSize, number>>(() => {
+  // Per-product inventory tracking
+  const [inventories, setInventories] = useState<Record<string, Record<GloveSize, number>>>(() => {
+    const defaultEliteStock = { S: 2, M: 0, L: 0 } as Record<GloveSize, number>;
+    const defaultRdzn1Stock = { S: 2, M: 5, L: 6 } as Record<GloveSize, number>;
     try {
-      const saved = localStorage.getItem('oci_inventory_v5');
-      if (saved) return JSON.parse(saved);
+      const savedAll = localStorage.getItem('oci_inventories_v7');
+      if (savedAll) {
+        const parsed = JSON.parse(savedAll);
+        return {
+          [RDZN1_WHITEOUTS_PRODUCT.id]: parsed[RDZN1_WHITEOUTS_PRODUCT.id] || { ...defaultRdzn1Stock },
+          [SINGLE_PRODUCT.id]: parsed[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
+        };
+      }
+      const savedV6 = localStorage.getItem('oci_inventories_v6');
+      if (savedV6) {
+        const parsedV6 = JSON.parse(savedV6);
+        return {
+          [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+          [SINGLE_PRODUCT.id]: parsedV6[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
+        };
+      }
+      const savedLegacy = localStorage.getItem('oci_inventory_v5');
+      if (savedLegacy) {
+        return {
+          [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+          [SINGLE_PRODUCT.id]: JSON.parse(savedLegacy),
+        };
+      }
     } catch {}
     return {
-      S: 2,
-      M: 0,
-      L: 0,
-    } as Record<GloveSize, number>;
+      [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+      [SINGLE_PRODUCT.id]: { ...defaultEliteStock },
+    };
   });
 
-  // ELITE 1.0 GLOVES Storefront Visibility (Removed by default; owner can re-add anytime via Staff Portal)
+  // Product Storefront Visibility (RDZN1 WHITEOUTS live by default; ELITE 1.0 GLOVES removed by default)
+  const [isRdzn1Active, setIsRdzn1Active] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('oci_rdzn1_active_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
   const [isEliteGlovesActive, setIsEliteGlovesActive] = useState<boolean>(() => {
     try {
       return localStorage.getItem('oci_elite_gloves_active_v1') === 'true';
@@ -76,23 +108,61 @@ export default function App() {
 
   // Real-time Firestore Cloud Synchronization for Inventory, Orders & Product Visibility
   useEffect(() => {
-    // 1. Live Firestore Inventory Listener
-    const unsubInv = subscribeInventory((liveInv) => {
-      setInventory((prev) => ({
-        ...prev,
-        S: typeof liveInv.S === 'number' ? liveInv.S : prev.S,
-        M: typeof liveInv.M === 'number' ? liveInv.M : prev.M,
-        L: typeof liveInv.L === 'number' ? liveInv.L : prev.L,
-      }));
-    });
+    // 1. Live Firestore Inventory Listeners (per product)
+    const unsubRdzn1Inv = subscribeProductInventory(
+      RDZN1_WHITEOUTS_PRODUCT.id,
+      (liveInv) => {
+        setInventories((prev) => ({
+          ...prev,
+          [RDZN1_WHITEOUTS_PRODUCT.id]: {
+            ...(prev[RDZN1_WHITEOUTS_PRODUCT.id] || { S: 2, M: 5, L: 6 }),
+            S: typeof liveInv.S === 'number' ? liveInv.S : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.S ?? 2),
+            M: typeof liveInv.M === 'number' ? liveInv.M : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.M ?? 5),
+            L: typeof liveInv.L === 'number' ? liveInv.L : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.L ?? 6),
+          } as Record<GloveSize, number>,
+        }));
+      },
+      { defaultStock: { S: 2, M: 5, L: 6 }, defaultVisible: true, stockVersion: 2 }
+    );
 
-    // 2. Live Firestore Product Visibility Listener
-    const unsubVis = subscribeProductVisibility((visible) => {
-      setIsEliteGlovesActive(visible);
-      try {
-        localStorage.setItem('oci_elite_gloves_active_v1', String(visible));
-      } catch {}
-    });
+    const unsubEliteInv = subscribeProductInventory(
+      SINGLE_PRODUCT.id,
+      (liveInv) => {
+        setInventories((prev) => ({
+          ...prev,
+          [SINGLE_PRODUCT.id]: {
+            ...(prev[SINGLE_PRODUCT.id] || { S: 2, M: 0, L: 0 }),
+            S: typeof liveInv.S === 'number' ? liveInv.S : (prev[SINGLE_PRODUCT.id]?.S ?? 2),
+            M: typeof liveInv.M === 'number' ? liveInv.M : (prev[SINGLE_PRODUCT.id]?.M ?? 0),
+            L: typeof liveInv.L === 'number' ? liveInv.L : (prev[SINGLE_PRODUCT.id]?.L ?? 0),
+          } as Record<GloveSize, number>,
+        }));
+      },
+      { defaultStock: { S: 2, M: 0, L: 0 }, defaultVisible: false }
+    );
+
+    // 2. Live Firestore Product Visibility Listeners
+    const unsubRdzn1Vis = subscribeProductVisibility(
+      (visible) => {
+        setIsRdzn1Active(visible);
+        try {
+          localStorage.setItem('oci_rdzn1_active_v1', String(visible));
+        } catch {}
+      },
+      RDZN1_WHITEOUTS_PRODUCT.id,
+      true
+    );
+
+    const unsubEliteVis = subscribeProductVisibility(
+      (visible) => {
+        setIsEliteGlovesActive(visible);
+        try {
+          localStorage.setItem('oci_elite_gloves_active_v1', String(visible));
+        } catch {}
+      },
+      SINGLE_PRODUCT.id,
+      false
+    );
 
     // 3. Live Firestore Orders Listener
     const unsubOrders = subscribeOrders((liveOrders) => {
@@ -102,48 +172,82 @@ export default function App() {
     });
 
     return () => {
-      unsubInv();
-      unsubVis();
+      unsubRdzn1Inv();
+      unsubEliteInv();
+      unsubRdzn1Vis();
+      unsubEliteVis();
       unsubOrders();
     };
   }, []);
 
-  // Persist inventory state locally
+  // Persist inventories state locally
   useEffect(() => {
     try {
-      localStorage.setItem('oci_inventory_v5', JSON.stringify(inventory));
+      localStorage.setItem('oci_inventories_v7', JSON.stringify(inventories));
     } catch (e) {
       console.warn('Could not save inventory to localStorage:', e);
     }
-  }, [inventory]);
+  }, [inventories]);
 
-  // Dynamically update product sizes with live inventory counts and inStock flags
-  const activeProduct = React.useMemo(() => {
-    const sStock = inventory['S'] !== undefined ? inventory['S'] : 2;
-    const mStock = inventory['M'] !== undefined ? inventory['M'] : 0;
-    const lStock = inventory['L'] !== undefined ? inventory['L'] : 0;
+  const mergeProductInventory = (baseProduct: Product): Product => {
+    const fallback = baseProduct.id === RDZN1_WHITEOUTS_PRODUCT.id ? { S: 2, M: 5, L: 6 } : { S: 2, M: 0, L: 0 };
+    const prodInv = inventories[baseProduct.id] || fallback;
+    const sStock = prodInv['S'] !== undefined ? prodInv['S'] : fallback.S;
+    const mStock = prodInv['M'] !== undefined ? prodInv['M'] : fallback.M;
+    const lStock = prodInv['L'] !== undefined ? prodInv['L'] : fallback.L;
 
     return {
-      ...selectedProduct,
-      name: 'ELITE 1.0 GLOVES',
+      ...baseProduct,
       sizes: [
         { size: 'S' as GloveSize, inStock: sStock > 0, stockCount: sStock },
         { size: 'M' as GloveSize, inStock: mStock > 0, stockCount: mStock },
         { size: 'L' as GloveSize, inStock: lStock > 0, stockCount: lStock },
       ],
     };
-  }, [selectedProduct, inventory]);
+  };
+
+  const rdzn1Product = React.useMemo(
+    () => mergeProductInventory(RDZN1_WHITEOUTS_PRODUCT),
+    [inventories]
+  );
+
+  const eliteProduct = React.useMemo(
+    () => mergeProductInventory(SINGLE_PRODUCT),
+    [inventories]
+  );
+
+  const activeProduct = React.useMemo(() => {
+    if (selectedProduct.id === SINGLE_PRODUCT.id) return eliteProduct;
+    return rdzn1Product;
+  }, [selectedProduct.id, rdzn1Product, eliteProduct]);
 
   const activeProducts = React.useMemo(() => {
-    return isEliteGlovesActive ? [activeProduct] : [];
-  }, [activeProduct, isEliteGlovesActive]);
+    const list: Product[] = [];
+    if (isRdzn1Active) list.push(rdzn1Product);
+    if (isEliteGlovesActive) list.push(eliteProduct);
+    return list;
+  }, [rdzn1Product, eliteProduct, isRdzn1Active, isEliteGlovesActive]);
+
+  const handleToggleRdzn1 = async (nextActive: boolean) => {
+    setIsRdzn1Active(nextActive);
+    try {
+      localStorage.setItem('oci_rdzn1_active_v1', String(nextActive));
+    } catch {}
+    await setProductVisibilityInFirestore(nextActive, RDZN1_WHITEOUTS_PRODUCT.id);
+    addToast(
+      nextActive ? 'Product Live' : 'Product Removed',
+      nextActive
+        ? 'RDZN1 WHITEOUTS are now live in Collection.'
+        : 'RDZN1 WHITEOUTS have been removed from Collection.'
+    );
+  };
 
   const handleToggleEliteGloves = async (nextActive: boolean) => {
     setIsEliteGlovesActive(nextActive);
     try {
       localStorage.setItem('oci_elite_gloves_active_v1', String(nextActive));
     } catch {}
-    await setProductVisibilityInFirestore(nextActive);
+    await setProductVisibilityInFirestore(nextActive, SINGLE_PRODUCT.id);
     addToast(
       nextActive ? 'Product Re-Added' : 'Product Removed',
       nextActive
@@ -247,7 +351,8 @@ export default function App() {
   };
 
   const handleAddToCart = (product: Product, size: GloveSize, quantity: number = 1): boolean => {
-    const stockAvailable = inventory[size] !== undefined ? inventory[size] : 0;
+    const prodInv = inventories[product.id] || { S: 2, M: 0, L: 0 };
+    const stockAvailable = prodInv[size] !== undefined ? prodInv[size] : 0;
     if (stockAvailable <= 0) {
       addToast('Size Sold Out', `Size ${size} is currently sold out and cannot be purchased.`);
       return false;
@@ -296,7 +401,8 @@ export default function App() {
   };
 
   const handleBuyNow = (product: Product, size: GloveSize, quantity: number = 1) => {
-    const stockAvailable = inventory[size] !== undefined ? inventory[size] : 0;
+    const prodInv = inventories[product.id] || { S: 2, M: 0, L: 0 };
+    const stockAvailable = prodInv[size] !== undefined ? prodInv[size] : 0;
     if (stockAvailable <= 0) {
       addToast('Size Sold Out', `Size ${size} is sold out. Please select another size.`);
       return;
@@ -314,7 +420,8 @@ export default function App() {
           if (item.cartItemId === cartItemId) {
             const newQty = item.quantity + delta;
             if (newQty <= 0) return null;
-            const stockAvailable = inventory[item.selectedSize] !== undefined ? inventory[item.selectedSize] : 99;
+            const prodInv = inventories[item.product.id] || { S: 2, M: 0, L: 0 };
+            const stockAvailable = prodInv[item.selectedSize] !== undefined ? prodInv[item.selectedSize] : 99;
             if (delta > 0 && newQty > stockAvailable) {
               addToast('Maximum Stock Reached', `Only ${stockAvailable} pair${stockAvailable === 1 ? '' : 's'} available in Size ${item.selectedSize}.`);
               return item;
@@ -389,8 +496,10 @@ export default function App() {
     addToast('Review Published', 'Thank you for your Gaelic matchday feedback!');
   };
 
-  const handleOrderCompleted = (order: Order) => {
-    setRecentOrders((prev) => [order, ...prev]);
+  const localDeductedOrderIdsRef = React.useRef<Set<string>>(new Set());
+
+  const handleOrderCompleted = async (order: Order) => {
+    setRecentOrders((prev) => [order, ...prev.filter((o) => o.orderId !== order.orderId)]);
 
     // Save to client backup storage for immediate visibility in Orders Dispatch Hub
     try {
@@ -443,28 +552,58 @@ export default function App() {
       }).catch(() => {});
     }
 
-    // Strictly deduct purchased sizes from active inventory
-    if (Array.isArray(order.items)) {
-      setInventory((prev) => {
-        const next = { ...prev };
-        order.items.forEach((it) => {
-          const sz = it.selectedSize;
-          if (next[sz] !== undefined) {
-            next[sz] = Math.max(0, next[sz] - it.quantity);
-          }
-        });
-        return next;
-      });
+    // Strictly deduct purchased sizes ONCE per orderId across Firestore, React state, and server
+    if (Array.isArray(order.items) && order.items.length > 0) {
+      const alreadyDeductedBefore =
+        hasOrderInventoryBeenDeducted(order.orderId) ||
+        localDeductedOrderIdsRef.current.has(order.orderId);
 
-      // Real-time Firestore Cloud sync for inventory and order
-      deductInventoryInFirestore(order.items).catch(() => {});
+      const fsResult = await deductInventoryInFirestore(order.items, order.orderId).catch(() => ({
+        success: false,
+        alreadyProcessed: false,
+        updated: {} as Record<string, { S: number; M: number; L: number }>,
+      }));
+
+      if (fsResult.success && fsResult.updated && Object.keys(fsResult.updated).length > 0) {
+        // Set exact authoritative post-deduction counts returned by Firestore (idempotent, never double-subtracts)
+        setInventories((prev) => {
+          const next = { ...prev };
+          Object.entries(fsResult.updated).forEach(([pid, counts]) => {
+            next[pid] = {
+              ...(next[pid] || {}),
+              S: counts.S,
+              M: counts.M,
+              L: counts.L,
+            } as Record<GloveSize, number>;
+          });
+          return next;
+        });
+      } else if (!fsResult.success && !alreadyDeductedBefore) {
+        // Offline / Firestore unavailable fallback: deduct once locally
+        localDeductedOrderIdsRef.current.add(order.orderId);
+        setInventories((prev) => {
+          const next = { ...prev };
+          order.items.forEach((it) => {
+            const pid = it.product?.id || SINGLE_PRODUCT.id;
+            const fallback = pid === RDZN1_WHITEOUTS_PRODUCT.id ? { S: 2, M: 5, L: 6 } : { S: 2, M: 0, L: 0 };
+            const prodInv = { ...(next[pid] || fallback) };
+            const sz = it.selectedSize;
+            if (prodInv[sz] !== undefined) {
+              prodInv[sz] = Math.max(0, prodInv[sz] - (it.quantity || 1));
+            }
+            next[pid] = prodInv as Record<GloveSize, number>;
+          });
+          return next;
+        });
+      }
+
       saveOrderToFirestore(order).catch(() => {});
 
-      // Fallback local server API call
+      // Fallback local server API call (pass orderId so Express never double-deducts)
       fetch('/api/inventory/deduct', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: order.items }),
+        body: JSON.stringify({ items: order.items, orderId: order.orderId }),
       }).catch((e) => console.warn('Could not sync inventory deduction to server:', e));
     }
 
@@ -541,7 +680,7 @@ export default function App() {
                 onOpenSizingModal={() => setIsSizingModalOpen(true)}
               />
             </motion.div>
-          ) : isEliteGlovesActive ? (
+          ) : activeProducts.some((p) => p.id === activeProduct.id) ? (
             <motion.div
               key="product"
               initial={{ opacity: 0, y: 12 }}
@@ -666,7 +805,8 @@ export default function App() {
         discountPercentage={discountPercentage}
         onApplyPromo={handleApplyPromo}
         onRemovePromo={handleRemovePromo}
-        inventory={inventory}
+        inventory={inventories[activeProduct.id]}
+        inventories={inventories}
       />
 
       {/* Multi-Step Secure Checkout Modal */}
@@ -691,6 +831,8 @@ export default function App() {
         recentOrders={recentOrders}
         isEliteGlovesActive={isEliteGlovesActive}
         onToggleEliteGloves={handleToggleEliteGloves}
+        isRdzn1Active={isRdzn1Active}
+        onToggleRdzn1={handleToggleRdzn1}
       />
 
       {/* Live Chat Support Widget */}

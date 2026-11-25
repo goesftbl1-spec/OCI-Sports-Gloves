@@ -53,33 +53,55 @@ function getCurrencySymbol(currency?: string): string {
   return '€';
 }
 
+function formatSizeLabel(rawSize?: string): string {
+  const clean = String(rawSize || '').trim();
+  if (clean === 'S') return 'S (Small)';
+  if (clean === 'M') return 'M (Medium)';
+  if (clean === 'L') return 'L (Large)';
+  return clean || 'Not Specified';
+}
+
 function formatSizesSummary(items: any[]): string {
   if (!Array.isArray(items) || items.length === 0) {
     return 'Size Not Specified';
   }
   return items
     .map((it: any) => {
-      const size = it?.selectedSize || 'N/A';
+      const size = formatSizeLabel(it?.selectedSize || it?.size);
       const qty = Number(it?.quantity || 1);
       return `Size ${size} x${qty}`;
     })
     .join(', ');
 }
 
+function formatSizeBoughtByProduct(items: any[]): string {
+  if (!Array.isArray(items) || items.length === 0) {
+    return 'Size Not Specified';
+  }
+  return items
+    .map((it: any) => {
+      const name = it?.product?.name || 'OCI Match Gloves';
+      const size = formatSizeLabel(it?.selectedSize || it?.size);
+      const qty = Number(it?.quantity || 1);
+      return `${name}: Size ${size} (Qty ${qty})`;
+    })
+    .join(' | ');
+}
+
 function formatItemsDetailed(items: any[]): string {
   if (!Array.isArray(items) || items.length === 0) {
-    return '1x ELITE 1.0 GLOVES';
+    return '1x OCI Match Gloves';
   }
   return items
     .map((it: any) => {
       const qty = Number(it?.quantity || 1);
-      const name = it?.product?.name || 'ELITE 1.0 GLOVES';
-      const size = it?.selectedSize || 'N/A';
+      const name = it?.product?.name || 'OCI Match Gloves';
+      const size = formatSizeLabel(it?.selectedSize || it?.size);
       const cut = it?.selectedCut ? `, ${it.selectedCut}` : '';
       const pers = it?.personalization?.enabled
         ? ` [Foil: "${it.personalization.text || ''}" - ${it.personalization.color || 'Gold'}]`
         : '';
-      return `${qty}x ${name} — Size: ${size}${cut}${pers}`;
+      return `${qty}x ${name} — Size Bought: ${size}${cut}${pers}`;
     })
     .join(' | ');
 }
@@ -107,6 +129,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const sizesSummary = formatSizesSummary(body.items);
+    const sizeBought = formatSizeBoughtByProduct(body.items);
     const itemsDetailed = formatItemsDetailed(body.items);
     const symbol = getCurrencySymbol(body.currency);
     const totalFormatted = `${symbol}${Number(body.total || 0).toFixed(2)}`;
@@ -115,6 +138,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       _subject: `New OCI Order #${body.orderId} (${sizesSummary}) - ${totalFormatted}`,
       _template: 'table',
       _captcha: 'false',
+      SizeBought: sizeBought,
       GloveSize: sizesSummary,
       ItemsOrdered: itemsDetailed,
       OrderID: body.orderId,

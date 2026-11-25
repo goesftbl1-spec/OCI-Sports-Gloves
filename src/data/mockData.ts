@@ -3,6 +3,12 @@ import bothGloveImage from '../assets/images/Both .jpg';
 import bigLogoGlovesImage from '../assets/images/Big logo gloves.jpeg';
 import latexPalmImage from '../assets/images/Latex.jpeg';
 
+// RDZN1 WHITEOUTS — To edit the 3 product pictures manually, replace these 3 files in src/assets/images/
+// (or point these 3 imports to your own image filenames):
+import rdzn1WhiteoutsImage1 from '../assets/images/regenerated_image_1795645182831.png';
+import rdzn1WhiteoutsImage2 from '../assets/images/regenerated_image_1795645474292.png';
+import rdzn1WhiteoutsImage3 from '../assets/images/regenerated_image_1795646192593.png';
+
 export const HERO_IMAGE = '/ocigloves1.jpeg';
 
 export const SINGLE_PRODUCT: Product = {
@@ -42,7 +48,44 @@ export const SINGLE_PRODUCT: Product = {
   bestFor: 'Any Condition, All GAA Matches & Training'
 };
 
-export const PRODUCTS: Product[] = [SINGLE_PRODUCT];
+export const RDZN1_WHITEOUTS_PRODUCT: Product = {
+  id: 'rdzn1-whiteouts',
+  name: 'RDZN1 WHITEOUTS',
+  subtitle: 'All-Weather Gaelic Football Match Gloves',
+  badge: 'SALE',
+  price: 14.99,
+  originalPrice: 20.00,
+  rating: 4.7,
+  reviewCount: 3,
+  images: {
+    front: rdzn1WhiteoutsImage1,
+    back: rdzn1WhiteoutsImage2,
+    palm: rdzn1WhiteoutsImage3,
+  },
+  description: 'OCI GAA Gloves are designed to last — whether it’s rain, muck, snow or sunshine.\nAny Condition. We Have You Covered. OCI.',
+  cut: 'Negative Cut',
+  palmLatex: 'High-Tack All-Weather Contact Palm',
+  bodyMaterial: 'Thermal Flex Neoprene with White 3D Silicone Print',
+  wristClosure: 'Ergonomic Neoprene Lock Strap with OCI Tab',
+  gripScore: 9.9,
+  durabilityScore: 9.8,
+  wetWeatherScore: 9.9,
+  keyFeatures: [
+    'Engineered for rain, muck, snow, or sunshine',
+    'High-grip contact palm calibrated for size 5 O\'Neills leather',
+    '3D silicone high-density OCI branding',
+    'Reinforced negative stitching built to last through relentless match play'
+  ],
+  sizes: [
+    { size: 'S', inStock: true, stockCount: 2 },
+    { size: 'M', inStock: true, stockCount: 5 },
+    { size: 'L', inStock: true, stockCount: 6 }
+  ],
+  colorway: 'White/Gold/Silver',
+  bestFor: 'Any Condition, All GAA Matches & Training'
+};
+
+export const PRODUCTS: Product[] = [RDZN1_WHITEOUTS_PRODUCT, SINGLE_PRODUCT];
 
 export const REVIEWS: Review[] = [
   {
@@ -96,9 +139,9 @@ export const REVIEWS: Review[] = [
 ];
 
 export const SIZING_DATA = [
-  { size: 'S' as GloveSize, handLengthCm: '16.5 - 18.0', palmWidthCm: '7.5 - 8.2', ageGuide: 'Teens / Small Adult (In Stock - 2 Left)' },
-  { size: 'M' as GloveSize, handLengthCm: '18.1 - 19.5', palmWidthCm: '8.3 - 9.0', ageGuide: 'Standard Adult (Sold Out)' },
-  { size: 'L' as GloveSize, handLengthCm: '19.6 - 21.0', palmWidthCm: '9.1 - 10.0', ageGuide: 'Large Adult (Sold Out)' }
+  { size: 'S' as GloveSize, handLengthCm: '16.5 - 18.0', palmWidthCm: '7.5 - 8.2', ageGuide: 'Teens / Small Adult' },
+  { size: 'M' as GloveSize, handLengthCm: '18.1 - 19.5', palmWidthCm: '8.3 - 9.0', ageGuide: 'Standard Adult' },
+  { size: 'L' as GloveSize, handLengthCm: '19.6 - 21.0', palmWidthCm: '9.1 - 10.0', ageGuide: 'Large Adult' }
 ];
 
 export const FAQS = [

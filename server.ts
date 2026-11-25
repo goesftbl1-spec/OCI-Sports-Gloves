@@ -18,33 +18,55 @@ function getServerCurrencySymbol(currency?: string): string {
   return "€";
 }
 
+function formatServerSizeLabel(rawSize?: string): string {
+  const clean = String(rawSize || "").trim();
+  if (clean === "S") return "S (Small)";
+  if (clean === "M") return "M (Medium)";
+  if (clean === "L") return "L (Large)";
+  return clean || "Not Specified";
+}
+
 function formatServerSizesSummary(items: any[] = []): string {
   if (!Array.isArray(items) || items.length === 0) {
     return "Size Not Specified";
   }
   return items
     .map((it: any) => {
-      const size = it?.selectedSize || "N/A";
+      const size = formatServerSizeLabel(it?.selectedSize || it?.size);
       const qty = Number(it?.quantity || 1);
       return `Size ${size} x${qty}`;
     })
     .join(", ");
 }
 
+function formatServerSizeBoughtByProduct(items: any[] = []): string {
+  if (!Array.isArray(items) || items.length === 0) {
+    return "Size Not Specified";
+  }
+  return items
+    .map((it: any) => {
+      const name = it?.product?.name || "OCI Match Gloves";
+      const size = formatServerSizeLabel(it?.selectedSize || it?.size);
+      const qty = Number(it?.quantity || 1);
+      return `${name}: Size ${size} (Qty ${qty})`;
+    })
+    .join(" | ");
+}
+
 function formatServerItemsDetailed(items: any[] = []): string {
   if (!Array.isArray(items) || items.length === 0) {
-    return "1x ELITE 1.0 GLOVES";
+    return "1x OCI Match Gloves";
   }
   return items
     .map((it: any) => {
       const qty = Number(it?.quantity || 1);
-      const name = it?.product?.name || "ELITE 1.0 GLOVES";
-      const size = it?.selectedSize || "N/A";
+      const name = it?.product?.name || "OCI Match Gloves";
+      const size = formatServerSizeLabel(it?.selectedSize || it?.size);
       const cut = it?.selectedCut ? `, ${it.selectedCut}` : "";
       const pers = it?.personalization?.enabled
         ? ` [Foil: "${it.personalization.text || ""}" - ${it.personalization.color || "Gold"}]`
         : "";
-      return `${qty}x ${name} — Size: ${size}${cut}${pers}`;
+      return `${qty}x ${name} — Size Bought: ${size}${cut}${pers}`;
     })
     .join(" | ");
 }
@@ -55,6 +77,7 @@ async function dispatchServerOrderEmails(
 ): Promise<boolean> {
   try {
     const sizesSummary = formatServerSizesSummary(order.items);
+    const sizeBought = formatServerSizeBoughtByProduct(order.items);
     const itemsDetailed = formatServerItemsDetailed(order.items);
     const symbol = getServerCurrencySymbol(order.currency);
     const totalFormatted = `${symbol}${Number(order.total || 0).toFixed(2)}`;
@@ -64,6 +87,7 @@ async function dispatchServerOrderEmails(
       _subject: `New OCI Order #${order.orderId} (${sizesSummary}) - ${totalFormatted}${subjectSuffix}`,
       _template: "table",
       _captcha: "false",
+      SizeBought: sizeBought,
       GloveSize: sizesSummary,
       ItemsOrdered: itemsDetailed,
       OrderID: String(order.orderId || ""),
@@ -141,6 +165,11 @@ const CANONICAL_CATALOG: Record<string, CanonicalProduct> = {
     id: "oci-elite-2-gloves",
     name: "ELITE 1.0 GLOVES",
     price: 12.99,
+  },
+  "rdzn1-whiteouts": {
+    id: "rdzn1-whiteouts",
+    name: "RDZN1 WHITEOUTS",
+    price: 14.99,
   },
 };
 
@@ -245,6 +274,11 @@ const DEFAULT_INVENTORY: Record<string, SizeInventory> = {
     M: 0,
     L: 0,
   },
+  "rdzn1-whiteouts": {
+    S: 2,
+    M: 5,
+    L: 6,
+  },
 };
 
 function getInventory(): Record<string, SizeInventory> {
@@ -260,6 +294,16 @@ function getInventory(): Record<string, SizeInventory> {
   try {
     const raw = fs.readFileSync(invPath, "utf-8");
     const parsed = JSON.parse(raw);
+    let updated = false;
+    for (const [k, defVal] of Object.entries(DEFAULT_INVENTORY)) {
+      if (!parsed[k]) {
+        parsed[k] = { ...defVal };
+        updated = true;
+      }
+    }
+    if (updated) {
+      fs.writeFileSync(invPath, JSON.stringify(parsed, null, 2), "utf-8");
+    }
     return parsed;
   } catch {
     return JSON.parse(JSON.stringify(DEFAULT_INVENTORY));
@@ -275,25 +319,64 @@ function saveInventory(inv: Record<string, SizeInventory>) {
   fs.writeFileSync(invPath, JSON.stringify(inv, null, 2), "utf-8");
 }
 
+function getDeductedOrderIds(): string[] {
+  const dataDir = path.resolve(process.cwd(), "data");
+  const deductedPath = path.resolve(dataDir, "deducted_orders.json");
+  if (!fs.existsSync(deductedPath)) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(deductedPath, "utf-8"));
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function markServerOrderDeducted(orderId: string) {
+  const clean = orderId.trim();
+  if (!clean) return;
+  const dataDir = path.resolve(process.cwd(), "data");
+  const deductedPath = path.resolve(dataDir, "deducted_orders.json");
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  const existing = getDeductedOrderIds();
+  if (!existing.includes(clean)) {
+    const next = [...existing, clean].slice(-200);
+    fs.writeFileSync(deductedPath, JSON.stringify(next, null, 2), "utf-8");
+  }
+}
+
 function checkStockAvailability(items: any[]): { available: boolean; error?: string } {
   const inv = getInventory();
+  const requestedTotals = new Map<string, { productId: string; size: string; qty: number }>();
+
   for (const it of items) {
     const productId = it.product?.id || it.id || "oci-elite-2-gloves";
-    const prodInv = inv[productId];
+    const size = String(it.selectedSize || "M").trim();
+    const requestedQty = Math.max(1, Math.floor(Number(it.quantity || 1)));
+    const key = `${productId}::${size}`;
+    const prev = requestedTotals.get(key);
+    if (prev) {
+      prev.qty += requestedQty;
+    } else {
+      requestedTotals.set(key, { productId, size, qty: requestedQty });
+    }
+  }
+
+  for (const req of requestedTotals.values()) {
+    const prodInv = inv[req.productId];
     if (prodInv) {
-      const size = String(it.selectedSize || "M").trim();
-      const currentStock = prodInv[size] !== undefined ? prodInv[size] : 0;
-      const requestedQty = Number(it.quantity || 1);
+      const currentStock = prodInv[req.size] !== undefined ? prodInv[req.size] : 0;
       if (currentStock <= 0) {
         return {
           available: false,
-          error: `Size ${size} is SOLD OUT and no longer available to buy.`,
+          error: `Size ${req.size} is SOLD OUT and no longer available to buy.`,
         };
       }
-      if (requestedQty > currentStock) {
+      if (req.qty > currentStock) {
         return {
           available: false,
-          error: `Only ${currentStock} pair${currentStock === 1 ? "" : "s"} remaining in Size ${size}. You requested ${requestedQty}.`,
+          error: `Only ${currentStock} pair${currentStock === 1 ? "" : "s"} remaining in Size ${req.size}. You requested ${req.qty}.`,
         };
       }
     }
@@ -301,16 +384,21 @@ function checkStockAvailability(items: any[]): { available: boolean; error?: str
   return { available: true };
 }
 
-function deductInventory(items: any[]) {
+function deductInventory(items: any[], orderId?: string) {
+  const cleanOrderId = typeof orderId === "string" && orderId.trim() ? orderId.trim() : undefined;
+  if (cleanOrderId && getDeductedOrderIds().includes(cleanOrderId)) {
+    return;
+  }
+
   const inv = getInventory();
   let modified = false;
   for (const it of items) {
     const productId = it.product?.id || it.id || "oci-elite-2-gloves";
     if (!inv[productId]) {
-      inv[productId] = { S: 2, M: 0, L: 0 };
+      inv[productId] = { ...(DEFAULT_INVENTORY[productId] || { S: 2, M: 0, L: 0 }) };
     }
     const size = String(it.selectedSize || "M").trim();
-    const qty = Number(it.quantity || 1);
+    const qty = Math.max(1, Math.floor(Number(it.quantity || 1)));
     if (inv[productId][size] !== undefined) {
       inv[productId][size] = Math.max(0, inv[productId][size] - qty);
       modified = true;
@@ -318,6 +406,9 @@ function deductInventory(items: any[]) {
   }
   if (modified) {
     saveInventory(inv);
+  }
+  if (cleanOrderId) {
+    markServerOrderDeducted(cleanOrderId);
   }
 }
 
@@ -1036,9 +1127,9 @@ app.post("/api/paypal/capture-order", async (req, res) => {
     orders = [finalOrder, ...orders.filter((o) => o.orderId !== finalOrder.orderId)];
     fs.writeFileSync(filePath, JSON.stringify(orders, null, 2), "utf-8");
 
-    // Strictly deduct purchased sizes from inventory
+    // Strictly deduct purchased sizes from inventory (once per orderId)
     try {
-      deductInventory(totals.verifiedItems);
+      deductInventory(totals.verifiedItems, finalOrder.orderId);
     } catch (invErr) {
       console.error("Error deducting inventory on capture:", invErr);
     }
@@ -1125,6 +1216,7 @@ app.post("/api/orders/import-paypal", async (req, res) => {
 
     let items = purchaseUnit?.items?.map((it: any) => {
       const combinedText = `${it.name || ""} ${it.description || ""} ${it.sku || ""} ${purchaseUnit?.description || ""}`;
+      const isRdzn1 = /rdzn1|whiteout/i.test(combinedText);
       const detectedSize = /Size[:\s]+S\b|-S\b/i.test(combinedText)
         ? "S"
         : /Size[:\s]+L\b|-L\b/i.test(combinedText)
@@ -1135,9 +1227,9 @@ app.post("/api/orders/import-paypal", async (req, res) => {
       return {
         cartItemId: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         product: {
-          id: "oci-elite-2-gloves",
-          name: it.name || "ELITE 1.0 GLOVES",
-          price: Number(it.unit_amount?.value || 12.99),
+          id: isRdzn1 ? "rdzn1-whiteouts" : "oci-elite-2-gloves",
+          name: it.name || (isRdzn1 ? "RDZN1 WHITEOUTS" : "ELITE 1.0 GLOVES"),
+          price: Number(it.unit_amount?.value || (isRdzn1 ? 14.99 : 12.99)),
         },
         selectedSize: detectedSize,
         selectedCut: "Negative Cut",
@@ -1146,7 +1238,9 @@ app.post("/api/orders/import-paypal", async (req, res) => {
     }) || [
       {
         cartItemId: `item-${Date.now()}`,
-        product: { id: "oci-elite-2-gloves", name: "ELITE 1.0 GLOVES", price: 12.99 },
+        product: /rdzn1|whiteout/i.test(purchaseUnit?.description || "")
+          ? { id: "rdzn1-whiteouts", name: "RDZN1 WHITEOUTS", price: 14.99 }
+          : { id: "oci-elite-2-gloves", name: "ELITE 1.0 GLOVES", price: 12.99 },
         selectedSize: /Size[:\s]+M\b/i.test(purchaseUnit?.description || "")
           ? "M"
           : /Size[:\s]+L\b/i.test(purchaseUnit?.description || "")
@@ -1214,7 +1308,7 @@ app.post("/api/orders/import-paypal", async (req, res) => {
     fs.writeFileSync(filePath, JSON.stringify(orders, null, 2), "utf-8");
 
     try {
-      deductInventory(importedOrder.items);
+      deductInventory(importedOrder.items, importedOrder.orderId);
     } catch {}
 
     return res.json({ success: true, order: importedOrder });
@@ -1480,7 +1574,7 @@ app.post("/api/orders", async (req, res) => {
     // Strictly deduct purchased sizes from inventory only once per orderId
     if (!alreadyExisted && Array.isArray(cleanOrder.items)) {
       try {
-        deductInventory(cleanOrder.items);
+        deductInventory(cleanOrder.items, cleanOrder.orderId);
       } catch (e) {
         console.error("Error deducting inventory in /api/orders:", e);
       }
@@ -1596,11 +1690,11 @@ app.get("/api/inventory", (req, res) => {
 
 app.post("/api/inventory/deduct", (req, res) => {
   try {
-    const { items } = req.body || {};
+    const { items, orderId } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: "Items array is required" });
     }
-    deductInventory(items);
+    deductInventory(items, orderId);
     return res.json({ success: true, inventory: getInventory() });
   } catch (err: any) {
     return res.status(500).json({ error: err.message });

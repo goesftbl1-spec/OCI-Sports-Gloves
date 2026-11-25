@@ -16,6 +16,7 @@ interface CartDrawerProps {
   onApplyPromo: (code: string) => boolean;
   onRemovePromo?: () => void;
   inventory?: Record<string, number>;
+  inventories?: Record<string, Record<string, number>>;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -30,7 +31,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   discountPercentage,
   onApplyPromo,
   onRemovePromo,
-  inventory
+  inventory,
+  inventories
 }) => {
   if (!isOpen) return null;
 
@@ -133,7 +135,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               items.map((item) => {
                 const itemTotal = (item.product.price + (item.personalization?.enabled ? 4.0 : 0)) * item.quantity;
-                        const maxStock = inventory ? (inventory[item.selectedSize] ?? 99) : 99;
+                        const prodInv = inventories?.[item.product.id] ?? inventory;
+                        const maxStock = prodInv ? (prodInv[item.selectedSize] ?? 99) : 99;
                         const isSoldOut = maxStock <= 0;
 
                         return (
@@ -176,7 +179,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                       <span className="text-red-400 text-[10px] font-black uppercase tracking-tight bg-red-950/80 px-1.5 py-0.5 rounded border border-red-800">
                                         Sold Out
                                       </span>
-                                    ) : item.quantity >= maxStock ? (
+                                    ) : item.quantity > maxStock ? (
+                                      <span className="text-red-400 text-[10px] font-black uppercase tracking-tight bg-red-950/80 px-1.5 py-0.5 rounded border border-red-800">
+                                        Only {maxStock} left
+                                      </span>
+                                    ) : item.quantity === maxStock ? (
                                       <span className="text-[#e5b338] text-[10px] font-bold">
                                         Max in stock ({maxStock})
                                       </span>
@@ -336,10 +343,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
 
               {/* Checkout Button */}
-              {items.some((item) => inventory && (inventory[item.selectedSize] ?? 99) <= 0) ? (
+              {items.some((item) => {
+                const prodInv = inventories?.[item.product.id] ?? inventory;
+                const stock = prodInv ? (prodInv[item.selectedSize] ?? 99) : 99;
+                return stock <= 0 || item.quantity > stock;
+              }) ? (
                 <div className="space-y-1.5">
                   <p className="text-[11px] text-red-400 font-bold text-center">
-                    One or more items in your bag are sold out. Please remove them to continue.
+                    One or more items in your bag are sold out or exceed remaining stock. Please adjust or remove them to continue.
                   </p>
                   <button
                     disabled
