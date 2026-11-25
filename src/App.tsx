@@ -58,12 +58,20 @@ export default function App() {
     const defaultEliteStock = { S: 2, M: 0, L: 0 } as Record<GloveSize, number>;
     const defaultRdzn1Stock = { S: 2, M: 5, L: 6 } as Record<GloveSize, number>;
     try {
-      const savedAll = localStorage.getItem('oci_inventories_v7');
+      const savedAll = localStorage.getItem('oci_inventories_v8');
       if (savedAll) {
         const parsed = JSON.parse(savedAll);
         return {
           [RDZN1_WHITEOUTS_PRODUCT.id]: parsed[RDZN1_WHITEOUTS_PRODUCT.id] || { ...defaultRdzn1Stock },
           [SINGLE_PRODUCT.id]: parsed[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
+        };
+      }
+      const savedV7 = localStorage.getItem('oci_inventories_v7');
+      if (savedV7) {
+        const parsedV7 = JSON.parse(savedV7);
+        return {
+          [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+          [SINGLE_PRODUCT.id]: parsedV7[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
         };
       }
       const savedV6 = localStorage.getItem('oci_inventories_v6');
@@ -122,7 +130,7 @@ export default function App() {
           } as Record<GloveSize, number>,
         }));
       },
-      { defaultStock: { S: 2, M: 5, L: 6 }, defaultVisible: true, stockVersion: 2 }
+      { defaultStock: { S: 2, M: 5, L: 6 }, defaultVisible: true, stockVersion: 3 }
     );
 
     const unsubEliteInv = subscribeProductInventory(
@@ -183,7 +191,7 @@ export default function App() {
   // Persist inventories state locally
   useEffect(() => {
     try {
-      localStorage.setItem('oci_inventories_v7', JSON.stringify(inventories));
+      localStorage.setItem('oci_inventories_v8', JSON.stringify(inventories));
     } catch (e) {
       console.warn('Could not save inventory to localStorage:', e);
     }

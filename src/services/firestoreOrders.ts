@@ -56,7 +56,7 @@ function getProductDefaults(safeId: string): {
     return {
       defaultStock: { S: 2, M: 5, L: 6 },
       defaultVisible: true,
-      stockVersion: 2,
+      stockVersion: 3,
     };
   }
   return {
