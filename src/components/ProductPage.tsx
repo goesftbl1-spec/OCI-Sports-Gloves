@@ -317,7 +317,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
               {/* Animated Carousel Image Transition */}
               <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
                 <motion.img
-                  key={currentImg.id}
+                  key={`${product.id}-${currentImg.id}-${currentImg.src}`}
                   src={currentImg.src}
                   alt={currentImg.label}
                   referrerPolicy="no-referrer"

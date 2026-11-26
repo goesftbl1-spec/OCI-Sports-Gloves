@@ -7,7 +7,7 @@ import latexPalmImage from '../assets/images/Latex.jpeg';
 // (or point these 3 imports to your own image filenames):
 import rdzn1WhiteoutsImage1 from '../assets/images/regenerated_image_1795645182831.png';
 import rdzn1WhiteoutsImage2 from '../assets/images/regenerated_image_1795645474292.png';
-import rdzn1WhiteoutsImage3 from '../assets/images/regenerated_image_1795646192593.png';
+const rdzn1WhiteoutsImage3 = '/Black and White Modern Buy 1 Get 1 Instagram Post.png';
 
 export const HERO_IMAGE = '/ocigloves1.jpeg';
 

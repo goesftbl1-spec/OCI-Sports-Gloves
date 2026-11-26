@@ -676,7 +676,13 @@ const mimeTypes: Record<string, string> = {
 
 app.use((req, res, next) => {
   if (req.url && /\.(jpeg|jpg|png|webp|svg|mp4|webm|mov)$/i.test(req.url)) {
-    const urlClean = req.url.split("?")[0].replace(/^\//, "");
+    const rawPath = req.url.split("?")[0].replace(/^\//, "");
+    let urlClean = rawPath;
+    try {
+      urlClean = decodeURIComponent(rawPath);
+    } catch {
+      urlClean = rawPath;
+    }
     const filename = path.basename(urlClean);
     const possiblePaths = [
       path.resolve(process.cwd(), "public", urlClean),
