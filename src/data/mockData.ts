@@ -3,11 +3,10 @@ import bothGloveImage from '../assets/images/Both .jpg';
 import bigLogoGlovesImage from '../assets/images/Big logo gloves.jpeg';
 import latexPalmImage from '../assets/images/Latex.jpeg';
 
-// RDZN1 WHITEOUTS — To edit the 3 product pictures manually, replace these 3 files in src/assets/images/
-// (or point these 3 imports to your own image filenames):
+// RDZN1 WHITEOUTS — To edit the 2 product pictures manually, replace these 2 files in src/assets/images/
+// (or point these 2 imports to your own image filenames):
 import rdzn1WhiteoutsImage1 from '../assets/images/regenerated_image_1795645182831.png';
 import rdzn1WhiteoutsImage2 from '../assets/images/regenerated_image_1795645474292.png';
-const rdzn1WhiteoutsImage3 = '/Black and White Modern Buy 1 Get 1 Instagram Post.png';
 
 export const HERO_IMAGE = '/ocigloves1.jpeg';
 
@@ -60,7 +59,6 @@ export const RDZN1_WHITEOUTS_PRODUCT: Product = {
   images: {
     front: rdzn1WhiteoutsImage1,
     back: rdzn1WhiteoutsImage2,
-    palm: rdzn1WhiteoutsImage3,
   },
   description: 'OCI GAA Gloves are designed to last — whether it’s rain, muck, snow or sunshine.\nAny Condition. We Have You Covered. OCI.',
   cut: 'Negative Cut',
