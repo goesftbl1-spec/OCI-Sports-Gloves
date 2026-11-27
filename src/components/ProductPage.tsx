@@ -263,7 +263,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-black text-white pt-8 sm:pt-12 pb-14 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-black text-white pt-6 sm:pt-10 pb-14 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
         
         {/* Navigation & Status Header */}
@@ -640,6 +640,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                               setDiscountSuccess('Secret Giveaway Unlocked! 100% OFF (One-Time Use)!');
                             } else if (code === 'EDITOR15') {
                               setDiscountSuccess('Secret code unlocked! 15% off applied!');
+                            } else if (code === 'FRIDAY10') {
+                              setDiscountSuccess('Black Friday Weekend applied! 10% OFF active!');
                             } else {
                               setDiscountSuccess(`Applied! ${code} discount active`);
                             }
@@ -647,8 +649,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                           } else {
                             if (code === 'G1VEAWAY013') {
                               setDiscountError('Code G1VEAWAY013 was a ONE-TIME USE giveaway and has already been claimed.');
+                            } else if (code === 'FRIDAY10') {
+                              setDiscountError('Black Friday Weekend code FRIDAY10 has ended.');
                             } else {
-                              setDiscountError('Invalid code. Enter a valid discount code or try OCI5');
+                              const bfActive = Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime();
+                              setDiscountError(bfActive ? 'Invalid code. Try FRIDAY10 or OCI5' : 'Invalid code. Try OCI5');
                             }
                           }
                         }
@@ -662,7 +667,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                           setDiscountInput(e.target.value.toUpperCase());
                           setDiscountError(null);
                         }}
-                        placeholder="e.g. OCI5"
+                        placeholder={Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime() ? 'e.g. FRIDAY10' : 'e.g. OCI5'}
                         className="flex-1 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-mono font-bold text-white placeholder-zinc-500 uppercase tracking-wider outline-none focus:border-[#e5b338] transition-colors"
                       />
                       <button
@@ -680,9 +685,29 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                       <p className="text-[11px] text-emerald-400 font-medium">{discountSuccess}</p>
                     )}
 
-                    {/* Only OCI5 is visible */}
+                    {/* Active promotional codes */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span className="text-[10px] text-zinc-500 uppercase font-semibold">Active code:</span>
+                      {Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onApplyPromo) {
+                              const ok = onApplyPromo('FRIDAY10');
+                              if (ok) {
+                                setDiscountSuccess('Black Friday 10% discount applied with code FRIDAY10!');
+                              } else {
+                                setDiscountError('Black Friday Weekend code FRIDAY10 has ended.');
+                              }
+                            }
+                          }}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white border border-red-500 transition-all cursor-pointer flex items-center gap-1"
+                          title="Click to apply 10% off Black Friday Weekend deal"
+                        >
+                          <Percent className="w-2.5 h-2.5" />
+                          <span>FRIDAY10 (10% OFF)</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {

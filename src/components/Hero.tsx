@@ -55,7 +55,7 @@ export const Hero: React.FC<HeroProps> = ({ onShopNow, onViewReviews }) => {
       ref={containerRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative min-h-[92vh] flex flex-col items-center justify-center text-center px-4 sm:px-6 bg-black overflow-hidden"
+      className="relative min-h-[calc(100vh-110px)] flex flex-col items-center justify-center text-center px-4 sm:px-6 bg-black overflow-hidden"
     >
       {/* Subtle dark gradient backdrop */}
       <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0 bg-gradient-to-b from-zinc-950 via-black to-black" />

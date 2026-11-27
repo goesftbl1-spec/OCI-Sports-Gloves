@@ -47,6 +47,8 @@ interface OrdersDispatchModalProps {
   onToggleEliteGloves?: (nextActive: boolean) => Promise<void> | void;
   isRdzn1Active?: boolean;
   onToggleRdzn1?: (nextActive: boolean) => Promise<void> | void;
+  isRdzn1BlackoutsActive?: boolean;
+  onToggleRdzn1Blackouts?: (nextActive: boolean) => Promise<void> | void;
 }
 
 type OrderStatus = 'Pending' | 'Processing' | 'Dispatched' | 'Delivered' | 'Cancelled';
@@ -128,6 +130,8 @@ export const OrdersDispatchModal: React.FC<OrdersDispatchModalProps> = ({
   onToggleEliteGloves,
   isRdzn1Active = true,
   onToggleRdzn1,
+  isRdzn1BlackoutsActive = true,
+  onToggleRdzn1Blackouts,
 }) => {
   // Authentication State
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -923,7 +927,7 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
             )}
 
             {/* Storefront Product Catalog Toggles */}
-            {(onToggleRdzn1 || onToggleEliteGloves) && (
+            {(onToggleRdzn1 || onToggleRdzn1Blackouts || onToggleEliteGloves) && (
               <div className="mb-4 space-y-2.5">
                 {onToggleRdzn1 && (
                   <div className="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -973,6 +977,58 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
                       }`}
                     >
                       {isRdzn1Active ? 'Remove from Collection' : '+ Re-Add to Collection'}
+                    </button>
+                  </div>
+                )}
+
+                {onToggleRdzn1Blackouts && (
+                  <div className="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[#d4af37] shrink-0">
+                        <ShoppingBag className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-black uppercase tracking-wider text-white">
+                            RDZN1 BLACKOUTS
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                              isRdzn1BlackoutsActive
+                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                            }`}
+                          >
+                            {isRdzn1BlackoutsActive ? 'Live in Collection' : 'Removed from Collection'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-400 mt-0.5">
+                          {isRdzn1BlackoutsActive
+                            ? 'Customers can currently view and buy RDZN1 BLACKOUTS on the Collection page.'
+                            : 'Hidden from the Collection page. Click Re-Add to Collection anytime to bring them back.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const nextState = !isRdzn1BlackoutsActive;
+                        await onToggleRdzn1Blackouts(nextState);
+                        setActionNotice(
+                          nextState
+                            ? 'RDZN1 BLACKOUTS added to the Collection page!'
+                            : 'RDZN1 BLACKOUTS removed from the Collection page.'
+                        );
+                        setTimeout(() => setActionNotice(null), 4000);
+                      }}
+                      className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 ${
+                        isRdzn1BlackoutsActive
+                          ? 'bg-zinc-900 hover:bg-rose-950 text-zinc-200 hover:text-rose-300 border border-zinc-700 hover:border-rose-700'
+                          : 'bg-[#d4af37] hover:bg-[#e5b338] text-black shadow-sm'
+                      }`}
+                    >
+                      {isRdzn1BlackoutsActive ? 'Remove from Collection' : '+ Re-Add to Collection'}
                     </button>
                   </div>
                 )}

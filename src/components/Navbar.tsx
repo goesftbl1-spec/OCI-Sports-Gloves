@@ -1,8 +1,25 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { Currency } from '../types';
 import { motion } from 'motion/react';
 import ociLogo from '../assets/images/regenerated_image_1793365606411.png';
+
+const BLACK_FRIDAY_END_MS = new Date(2026, 10, 29, 23, 59, 59).getTime();
+
+function getTimeRemaining() {
+  const diff = Math.max(0, BLACK_FRIDAY_END_MS - Date.now());
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const minutes = Math.floor((diff / (1000 * 60)) % 60);
+  const seconds = Math.floor((diff / 1000) % 60);
+  return {
+    total: diff,
+    days: String(days).padStart(2, '0'),
+    hours: String(hours).padStart(2, '0'),
+    minutes: String(minutes).padStart(2, '0'),
+    seconds: String(seconds).padStart(2, '0'),
+  };
+}
 
 interface NavbarProps {
   currentPage: 'home' | 'collection' | 'product';
@@ -13,27 +30,77 @@ interface NavbarProps {
   onOpenChat?: () => void;
   currency?: Currency;
   onCurrencyChange?: (c: Currency) => void;
+  onApplyPromo?: (code: string) => boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentPage,
   onNavigate,
   cartCount,
-  onOpenCart
+  onOpenCart,
+  onApplyPromo,
 }) => {
+  const [timeLeft, setTimeLeft] = useState(getTimeRemaining);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeLeft(getTimeRemaining());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
   const handleLogoClick = () => {
     onNavigate('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleBannerCodeClick = () => {
+    try {
+      navigator.clipboard?.writeText('FRIDAY10');
+    } catch {}
+    if (onApplyPromo) {
+      onApplyPromo('FRIDAY10');
+    }
+  };
+
   return (
-    <motion.header 
-      initial={{ opacity: 0, y: -15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: 'easeOut' }}
-      className="fixed top-0 left-0 right-0 z-40 bg-black/90 backdrop-blur-md border-b border-zinc-900 px-4 sm:px-8 py-2.5 transition-all"
-    >
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
+    <div className="sticky top-0 left-0 right-0 z-40">
+      {timeLeft.total > 0 && (
+        <div
+          onClick={handleBannerCodeClick}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleBannerCodeClick();
+            }
+          }}
+          className="w-full bg-red-600 text-white border-b border-red-700 px-3 py-1.5 text-center cursor-pointer select-none"
+          title="Click to apply code FRIDAY10 for 10% OFF"
+        >
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-white">
+            <span>
+              Black Friday Weekend • 10% Off With Code{' '}
+              <span className="underline decoration-white/80 underline-offset-2 font-black">
+                FRIDAY10
+              </span>
+            </span>
+            <span className="text-white/80 hidden sm:inline">•</span>
+            <span className="font-mono tabular-nums font-black text-white bg-red-700/90 px-2 py-0.5 rounded">
+              {timeLeft.days}d : {timeLeft.hours}h : {timeLeft.minutes}m : {timeLeft.seconds}s
+            </span>
+          </div>
+        </div>
+      )}
+
+      <motion.header 
+        initial={{ opacity: 0, y: -15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: 'easeOut' }}
+        className="w-full bg-black/90 backdrop-blur-md border-b border-zinc-900 px-4 sm:px-8 py-2.5 transition-all"
+      >
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
         
         {/* Zone 1: Metallic Chrome Logo */}
         <motion.button
@@ -126,5 +193,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       </div>
     </motion.header>
+    </div>
   );
 };

@@ -891,6 +891,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                             setCheckoutPromoSuccess('Secret Giveaway Unlocked! 100% OFF (One-Time Use)!');
                           } else if (code === 'EDITOR15') {
                             setCheckoutPromoSuccess('Secret code unlocked! 15% discount applied!');
+                          } else if (code === 'FRIDAY10') {
+                            setCheckoutPromoSuccess('Black Friday Weekend applied! 10% discount active!');
                           } else {
                             setCheckoutPromoSuccess(`Applied ${code}!`);
                           }
@@ -898,8 +900,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         } else {
                           if (code === 'G1VEAWAY013') {
                             setCheckoutPromoError('Code G1VEAWAY013 was a ONE-TIME USE giveaway discount and has already been claimed.');
+                          } else if (code === 'FRIDAY10') {
+                            setCheckoutPromoError('Black Friday Weekend code FRIDAY10 has ended.');
                           } else {
-                            setCheckoutPromoError('Invalid code. Enter a valid discount code or try OCI5');
+                            const bfActive = Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime();
+                            setCheckoutPromoError(bfActive ? 'Invalid code. Try FRIDAY10 or OCI5' : 'Invalid code. Try OCI5');
                           }
                         }
                       }
@@ -913,7 +918,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         setPromoCodeInput(e.target.value.toUpperCase());
                         setCheckoutPromoError(null);
                       }}
-                      placeholder="e.g. OCI5"
+                      placeholder={Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime() ? 'e.g. FRIDAY10' : 'e.g. OCI5'}
                       className="flex-1 px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white placeholder-zinc-500 uppercase tracking-wider outline-none focus:border-[#d4af37]"
                     />
                     <button
@@ -931,9 +936,28 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <p className="text-[11px] text-emerald-400 font-medium">{checkoutPromoSuccess}</p>
                   )}
 
-                  {/* Only OCI5 is visible */}
+                  {/* Active promotional codes */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                     <span className="text-[10px] text-zinc-500 uppercase font-semibold">Active code:</span>
+                    {Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onApplyPromo) {
+                            const ok = onApplyPromo('FRIDAY10');
+                            if (ok) {
+                              setCheckoutPromoSuccess('Black Friday 10% discount applied!');
+                            } else {
+                              setCheckoutPromoError('Black Friday Weekend code FRIDAY10 has ended.');
+                            }
+                          }
+                        }}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white border border-red-500 transition-all cursor-pointer flex items-center gap-1"
+                      >
+                        <Percent className="w-2.5 h-2.5" />
+                        <span>FRIDAY10 (10% OFF)</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

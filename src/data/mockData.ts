@@ -7,6 +7,8 @@ import latexPalmImage from '../assets/images/Latex.jpeg';
 // (or point these 2 imports to your own image filenames):
 import rdzn1WhiteoutsImage1 from '../assets/images/regenerated_image_1795645182831.png';
 import rdzn1WhiteoutsImage2 from '../assets/images/regenerated_image_1795645474292.png';
+import rdzn1BlackoutsImage1 from '../assets/images/regenerated_image_1795813152015.jpg';
+import rdzn1BlackoutsImage2 from '../assets/images/regenerated_image_1795813278611.jpg';
 
 export const HERO_IMAGE = '/ocigloves1.jpeg';
 
@@ -83,7 +85,43 @@ export const RDZN1_WHITEOUTS_PRODUCT: Product = {
   bestFor: 'Any Condition, All GAA Matches & Training'
 };
 
-export const PRODUCTS: Product[] = [RDZN1_WHITEOUTS_PRODUCT, SINGLE_PRODUCT];
+export const RDZN1_BLACKOUTS_PRODUCT: Product = {
+  id: 'rdzn1-blackouts',
+  name: 'RDZN1 BLACKOUTS',
+  subtitle: 'All-Weather Gaelic Football Match Gloves',
+  badge: 'SALE',
+  price: 14.99,
+  originalPrice: 20.00,
+  rating: 4.7,
+  reviewCount: 3,
+  images: {
+    front: rdzn1BlackoutsImage1,
+    back: rdzn1BlackoutsImage2,
+  },
+  description: 'OCI GAA Gloves are designed to last — whether it’s rain, muck, snow or sunshine.\nAny Condition. We Have You Covered. OCI.',
+  cut: 'Negative Cut',
+  palmLatex: 'High-Tack All-Weather Contact Palm',
+  bodyMaterial: 'Thermal Flex Neoprene with White 3D Silicone Print',
+  wristClosure: 'Ergonomic Neoprene Lock Strap with OCI Tab',
+  gripScore: 9.9,
+  durabilityScore: 9.8,
+  wetWeatherScore: 9.9,
+  keyFeatures: [
+    'Engineered for rain, muck, snow, or sunshine',
+    'High-grip contact palm calibrated for size 5 O\'Neills leather',
+    '3D silicone high-density OCI branding',
+    'Reinforced negative stitching built to last through relentless match play'
+  ],
+  sizes: [
+    { size: 'S', inStock: true, stockCount: 3 },
+    { size: 'M', inStock: true, stockCount: 2 },
+    { size: 'L', inStock: false, stockCount: 0 }
+  ],
+  colorway: 'Blackout Stealth',
+  bestFor: 'Any Condition, All GAA Matches & Training'
+};
+
+export const PRODUCTS: Product[] = [RDZN1_WHITEOUTS_PRODUCT, RDZN1_BLACKOUTS_PRODUCT, SINGLE_PRODUCT];
 
 export const REVIEWS: Review[] = [
   {

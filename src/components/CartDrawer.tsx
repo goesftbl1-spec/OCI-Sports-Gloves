@@ -71,6 +71,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         setPromoSuccess('Secret Giveaway Unlocked! 100% OFF (One-Time Use)!');
       } else if (cleanCode === 'EDITOR15') {
         setPromoSuccess('Secret code unlocked! 15% off active');
+      } else if (cleanCode === 'FRIDAY10') {
+        setPromoSuccess('Black Friday Weekend applied! 10% off active');
       } else {
         setPromoSuccess(`Applied! ${cleanCode} discount active`);
       }
@@ -78,8 +80,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     } else {
       if (cleanCode === 'G1VEAWAY013') {
         setPromoError('Code G1VEAWAY013 was a ONE-TIME USE giveaway discount and has already been claimed.');
+      } else if (cleanCode === 'FRIDAY10') {
+        setPromoError('Black Friday Weekend code FRIDAY10 has ended.');
       } else {
-        setPromoError('Invalid promo code. Enter a valid discount code or try OCI5');
+        const bfActive = Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime();
+        setPromoError(bfActive ? 'Invalid promo code. Try FRIDAY10 or OCI5' : 'Invalid promo code. Try OCI5');
       }
     }
   };
@@ -278,7 +283,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <form onSubmit={handlePromoSubmit} className="flex gap-2">
                       <input
                         type="text"
-                        placeholder="e.g. OCI5"
+                        placeholder={Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime() ? 'e.g. FRIDAY10' : 'e.g. OCI5'}
                         value={promoInput}
                         onChange={(e) => {
                           setPromoInput(e.target.value.toUpperCase());
@@ -297,9 +302,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     {promoError && <p className="text-[11px] text-red-400 font-medium">{promoError}</p>}
                     {promoSuccess && <p className="text-[11px] text-emerald-400 font-medium">{promoSuccess}</p>}
 
-                    {/* Only OCI5 is visible */}
+                    {/* Active promotional codes */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span className="text-[10px] text-zinc-500 uppercase font-semibold">Active code:</span>
+                      {Date.now() <= new Date(2026, 10, 29, 23, 59, 59).getTime() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ok = onApplyPromo('FRIDAY10');
+                            if (ok) {
+                              setPromoSuccess('Black Friday 10% discount applied!');
+                            } else {
+                              setPromoError('Black Friday Weekend code FRIDAY10 has ended.');
+                            }
+                          }}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white border border-red-500 transition-all cursor-pointer flex items-center gap-1"
+                        >
+                          <Percent className="w-2.5 h-2.5" />
+                          <span>FRIDAY10 (10% OFF)</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {

@@ -15,6 +15,7 @@ const ORDERS_COLLECTION = 'orders';
 const INVENTORY_COLLECTION = 'inventory';
 const INVENTORY_DOC_ID = 'oci-elite-2-gloves';
 const RDZN1_DOC_ID = 'rdzn1-whiteouts';
+const RDZN1_BLACKOUTS_DOC_ID = 'rdzn1-blackouts';
 const DEDUCTED_ORDERS_STORAGE_KEY = 'oci_deducted_orders_v1';
 
 // Current default stock for ELITE 1.0 GLOVES
@@ -59,6 +60,13 @@ function getProductDefaults(safeId: string): {
       stockVersion: 3,
     };
   }
+  if (safeId === RDZN1_BLACKOUTS_DOC_ID) {
+    return {
+      defaultStock: { S: 3, M: 2, L: 0 },
+      defaultVisible: true,
+      stockVersion: 1,
+    };
+  }
   return {
     defaultStock: { S: 2, M: 0, L: 0 },
     defaultVisible: false,
@@ -69,6 +77,7 @@ function getProductDefaults(safeId: string): {
 // Client-side per-orderId idempotency tracking (prevents double deductions across PayPalButton, CheckoutModal, and App)
 const deductedOrderIds = new Set<string>();
 const inFlightDeductions = new Map<string, Promise<DeductInventoryResult>>();
+const lastUpdatedCountsByOrderId = new Map<string, Record<string, ProductInventoryCounts>>();
 
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -436,7 +445,11 @@ export async function deductInventoryInFirestore(
       return existingFlight;
     }
     if (deductedOrderIds.has(cleanOrderId)) {
-      return { success: true, alreadyProcessed: true, updated: {} };
+      return {
+        success: true,
+        alreadyProcessed: true,
+        updated: lastUpdatedCountsByOrderId.get(cleanOrderId) || {},
+      };
     }
   }
 
@@ -522,6 +535,7 @@ export async function deductInventoryInFirestore(
     }
 
     if (allSucceeded && cleanOrderId) {
+      lastUpdatedCountsByOrderId.set(cleanOrderId, updatedCounts);
       markOrderInventoryDeducted(cleanOrderId);
     }
 

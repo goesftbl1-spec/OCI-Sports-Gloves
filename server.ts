@@ -171,6 +171,11 @@ const CANONICAL_CATALOG: Record<string, CanonicalProduct> = {
     name: "RDZN1 WHITEOUTS",
     price: 14.99,
   },
+  "rdzn1-blackouts": {
+    id: "rdzn1-blackouts",
+    name: "RDZN1 BLACKOUTS",
+    price: 14.99,
+  },
 };
 
 interface PromoStore {
@@ -221,6 +226,7 @@ function savePromos(promos: PromoStore) {
 }
 
 const VALID_PROMOS: Record<string, number> = {
+  FRIDAY10: 10,  // Black Friday Weekend 10% off discount
   OCI10: 10,     // 10% welcome discount
   EDITOR15: 15,  // 15% off Gaelic gloves
   OCI5: 5,       // 5% off discount
@@ -278,6 +284,11 @@ const DEFAULT_INVENTORY: Record<string, SizeInventory> = {
     S: 2,
     M: 5,
     L: 6,
+  },
+  "rdzn1-blackouts": {
+    S: 3,
+    M: 2,
+    L: 0,
   },
 };
 
@@ -478,6 +489,11 @@ function computeAuthoritativeTotals(
     } else if (cleanPromo === "C0D3SPEC1AL15") {
       fixedDiscountAmount = 2.0;
       isFreeShipping = true;
+    } else if (cleanPromo === "FRIDAY10") {
+      const blackFridayEndMs = new Date(2026, 10, 29, 23, 59, 59).getTime();
+      if (Date.now() <= blackFridayEndMs) {
+        discountPercentage = VALID_PROMOS[cleanPromo];
+      }
     } else if (VALID_PROMOS[cleanPromo]) {
       discountPercentage = VALID_PROMOS[cleanPromo];
     }
@@ -1222,7 +1238,13 @@ app.post("/api/orders/import-paypal", async (req, res) => {
 
     let items = purchaseUnit?.items?.map((it: any) => {
       const combinedText = `${it.name || ""} ${it.description || ""} ${it.sku || ""} ${purchaseUnit?.description || ""}`;
-      const isRdzn1 = /rdzn1|whiteout/i.test(combinedText);
+      const isRdzn1Blackouts = /rdzn1[\s\-_]*blackout/i.test(combinedText) || (/blackout/i.test(combinedText) && /rdzn1/i.test(combinedText));
+      const isRdzn1Whiteouts = !isRdzn1Blackouts && /rdzn1|whiteout/i.test(combinedText);
+      const detectedProduct = isRdzn1Blackouts
+        ? { id: "rdzn1-blackouts", name: "RDZN1 BLACKOUTS", price: 14.99 }
+        : isRdzn1Whiteouts
+        ? { id: "rdzn1-whiteouts", name: "RDZN1 WHITEOUTS", price: 14.99 }
+        : { id: "oci-elite-2-gloves", name: "ELITE 1.0 GLOVES", price: 12.99 };
       const detectedSize = /Size[:\s]+S\b|-S\b/i.test(combinedText)
         ? "S"
         : /Size[:\s]+L\b|-L\b/i.test(combinedText)
@@ -1233,9 +1255,9 @@ app.post("/api/orders/import-paypal", async (req, res) => {
       return {
         cartItemId: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         product: {
-          id: isRdzn1 ? "rdzn1-whiteouts" : "oci-elite-2-gloves",
-          name: it.name || (isRdzn1 ? "RDZN1 WHITEOUTS" : "ELITE 1.0 GLOVES"),
-          price: Number(it.unit_amount?.value || (isRdzn1 ? 14.99 : 12.99)),
+          id: detectedProduct.id,
+          name: it.name || detectedProduct.name,
+          price: Number(it.unit_amount?.value || detectedProduct.price),
         },
         selectedSize: detectedSize,
         selectedCut: "Negative Cut",
@@ -1244,7 +1266,9 @@ app.post("/api/orders/import-paypal", async (req, res) => {
     }) || [
       {
         cartItemId: `item-${Date.now()}`,
-        product: /rdzn1|whiteout/i.test(purchaseUnit?.description || "")
+        product: /rdzn1[\s\-_]*blackout/i.test(purchaseUnit?.description || "")
+          ? { id: "rdzn1-blackouts", name: "RDZN1 BLACKOUTS", price: 14.99 }
+          : /rdzn1|whiteout/i.test(purchaseUnit?.description || "")
           ? { id: "rdzn1-whiteouts", name: "RDZN1 WHITEOUTS", price: 14.99 }
           : { id: "oci-elite-2-gloves", name: "ELITE 1.0 GLOVES", price: 12.99 },
         selectedSize: /Size[:\s]+M\b/i.test(purchaseUnit?.description || "")

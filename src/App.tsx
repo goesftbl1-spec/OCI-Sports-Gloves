@@ -17,7 +17,7 @@ import { OrderDetailsPage } from './components/OrderDetailsPage';
 import { CollectionPage } from './components/CollectionPage';
 import { Lock } from 'lucide-react';
 
-import { SINGLE_PRODUCT, RDZN1_WHITEOUTS_PRODUCT, REVIEWS } from './data/mockData';
+import { SINGLE_PRODUCT, RDZN1_WHITEOUTS_PRODUCT, RDZN1_BLACKOUTS_PRODUCT, REVIEWS } from './data/mockData';
 import { Product, CartItem, GloveSize, Currency, Review, Order } from './types';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -53,16 +53,28 @@ export default function App() {
   const [reviews, setReviews] = useState<Review[]>(REVIEWS);
   const [selectedProduct, setSelectedProduct] = useState<Product>(RDZN1_WHITEOUTS_PRODUCT);
 
+  const getDefaultStockForProduct = (productId?: string): Record<GloveSize, number> => {
+    if (productId === RDZN1_WHITEOUTS_PRODUCT.id) {
+      return { S: 2, M: 5, L: 6 } as Record<GloveSize, number>;
+    }
+    if (productId === RDZN1_BLACKOUTS_PRODUCT.id) {
+      return { S: 3, M: 2, L: 0 } as Record<GloveSize, number>;
+    }
+    return { S: 2, M: 0, L: 0 } as Record<GloveSize, number>;
+  };
+
   // Per-product inventory tracking
   const [inventories, setInventories] = useState<Record<string, Record<GloveSize, number>>>(() => {
     const defaultEliteStock = { S: 2, M: 0, L: 0 } as Record<GloveSize, number>;
     const defaultRdzn1Stock = { S: 2, M: 5, L: 6 } as Record<GloveSize, number>;
+    const defaultRdzn1BlackoutsStock = { S: 3, M: 2, L: 0 } as Record<GloveSize, number>;
     try {
       const savedAll = localStorage.getItem('oci_inventories_v8');
       if (savedAll) {
         const parsed = JSON.parse(savedAll);
         return {
           [RDZN1_WHITEOUTS_PRODUCT.id]: parsed[RDZN1_WHITEOUTS_PRODUCT.id] || { ...defaultRdzn1Stock },
+          [RDZN1_BLACKOUTS_PRODUCT.id]: parsed[RDZN1_BLACKOUTS_PRODUCT.id] || { ...defaultRdzn1BlackoutsStock },
           [SINGLE_PRODUCT.id]: parsed[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
         };
       }
@@ -71,6 +83,7 @@ export default function App() {
         const parsedV7 = JSON.parse(savedV7);
         return {
           [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+          [RDZN1_BLACKOUTS_PRODUCT.id]: { ...defaultRdzn1BlackoutsStock },
           [SINGLE_PRODUCT.id]: parsedV7[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
         };
       }
@@ -79,6 +92,7 @@ export default function App() {
         const parsedV6 = JSON.parse(savedV6);
         return {
           [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+          [RDZN1_BLACKOUTS_PRODUCT.id]: { ...defaultRdzn1BlackoutsStock },
           [SINGLE_PRODUCT.id]: parsedV6[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
         };
       }
@@ -86,20 +100,31 @@ export default function App() {
       if (savedLegacy) {
         return {
           [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+          [RDZN1_BLACKOUTS_PRODUCT.id]: { ...defaultRdzn1BlackoutsStock },
           [SINGLE_PRODUCT.id]: JSON.parse(savedLegacy),
         };
       }
     } catch {}
     return {
       [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+      [RDZN1_BLACKOUTS_PRODUCT.id]: { ...defaultRdzn1BlackoutsStock },
       [SINGLE_PRODUCT.id]: { ...defaultEliteStock },
     };
   });
 
-  // Product Storefront Visibility (RDZN1 WHITEOUTS live by default; ELITE 1.0 GLOVES removed by default)
+  // Product Storefront Visibility (RDZN1 WHITEOUTS & RDZN1 BLACKOUTS live by default; ELITE 1.0 GLOVES removed by default)
   const [isRdzn1Active, setIsRdzn1Active] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('oci_rdzn1_active_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const [isRdzn1BlackoutsActive, setIsRdzn1BlackoutsActive] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('oci_rdzn1_blackouts_active_v1');
       return saved === null ? true : saved === 'true';
     } catch {
       return true;
@@ -133,6 +158,22 @@ export default function App() {
       { defaultStock: { S: 2, M: 5, L: 6 }, defaultVisible: true, stockVersion: 3 }
     );
 
+    const unsubRdzn1BlackoutsInv = subscribeProductInventory(
+      RDZN1_BLACKOUTS_PRODUCT.id,
+      (liveInv) => {
+        setInventories((prev) => ({
+          ...prev,
+          [RDZN1_BLACKOUTS_PRODUCT.id]: {
+            ...(prev[RDZN1_BLACKOUTS_PRODUCT.id] || { S: 3, M: 2, L: 0 }),
+            S: typeof liveInv.S === 'number' ? liveInv.S : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.S ?? 3),
+            M: typeof liveInv.M === 'number' ? liveInv.M : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.M ?? 2),
+            L: typeof liveInv.L === 'number' ? liveInv.L : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.L ?? 0),
+          } as Record<GloveSize, number>,
+        }));
+      },
+      { defaultStock: { S: 3, M: 2, L: 0 }, defaultVisible: true, stockVersion: 1 }
+    );
+
     const unsubEliteInv = subscribeProductInventory(
       SINGLE_PRODUCT.id,
       (liveInv) => {
@@ -161,6 +202,17 @@ export default function App() {
       true
     );
 
+    const unsubRdzn1BlackoutsVis = subscribeProductVisibility(
+      (visible) => {
+        setIsRdzn1BlackoutsActive(visible);
+        try {
+          localStorage.setItem('oci_rdzn1_blackouts_active_v1', String(visible));
+        } catch {}
+      },
+      RDZN1_BLACKOUTS_PRODUCT.id,
+      true
+    );
+
     const unsubEliteVis = subscribeProductVisibility(
       (visible) => {
         setIsEliteGlovesActive(visible);
@@ -181,8 +233,10 @@ export default function App() {
 
     return () => {
       unsubRdzn1Inv();
+      unsubRdzn1BlackoutsInv();
       unsubEliteInv();
       unsubRdzn1Vis();
+      unsubRdzn1BlackoutsVis();
       unsubEliteVis();
       unsubOrders();
     };
@@ -198,7 +252,7 @@ export default function App() {
   }, [inventories]);
 
   const mergeProductInventory = (baseProduct: Product): Product => {
-    const fallback = baseProduct.id === RDZN1_WHITEOUTS_PRODUCT.id ? { S: 2, M: 5, L: 6 } : { S: 2, M: 0, L: 0 };
+    const fallback = getDefaultStockForProduct(baseProduct.id);
     const prodInv = inventories[baseProduct.id] || fallback;
     const sStock = prodInv['S'] !== undefined ? prodInv['S'] : fallback.S;
     const mStock = prodInv['M'] !== undefined ? prodInv['M'] : fallback.M;
@@ -219,6 +273,11 @@ export default function App() {
     [inventories]
   );
 
+  const rdzn1BlackoutsProduct = React.useMemo(
+    () => mergeProductInventory(RDZN1_BLACKOUTS_PRODUCT),
+    [inventories]
+  );
+
   const eliteProduct = React.useMemo(
     () => mergeProductInventory(SINGLE_PRODUCT),
     [inventories]
@@ -226,15 +285,17 @@ export default function App() {
 
   const activeProduct = React.useMemo(() => {
     if (selectedProduct.id === SINGLE_PRODUCT.id) return eliteProduct;
+    if (selectedProduct.id === RDZN1_BLACKOUTS_PRODUCT.id) return rdzn1BlackoutsProduct;
     return rdzn1Product;
-  }, [selectedProduct.id, rdzn1Product, eliteProduct]);
+  }, [selectedProduct.id, rdzn1Product, rdzn1BlackoutsProduct, eliteProduct]);
 
   const activeProducts = React.useMemo(() => {
     const list: Product[] = [];
     if (isRdzn1Active) list.push(rdzn1Product);
+    if (isRdzn1BlackoutsActive) list.push(rdzn1BlackoutsProduct);
     if (isEliteGlovesActive) list.push(eliteProduct);
     return list;
-  }, [rdzn1Product, eliteProduct, isRdzn1Active, isEliteGlovesActive]);
+  }, [rdzn1Product, rdzn1BlackoutsProduct, eliteProduct, isRdzn1Active, isRdzn1BlackoutsActive, isEliteGlovesActive]);
 
   const handleToggleRdzn1 = async (nextActive: boolean) => {
     setIsRdzn1Active(nextActive);
@@ -247,6 +308,20 @@ export default function App() {
       nextActive
         ? 'RDZN1 WHITEOUTS are now live in Collection.'
         : 'RDZN1 WHITEOUTS have been removed from Collection.'
+    );
+  };
+
+  const handleToggleRdzn1Blackouts = async (nextActive: boolean) => {
+    setIsRdzn1BlackoutsActive(nextActive);
+    try {
+      localStorage.setItem('oci_rdzn1_blackouts_active_v1', String(nextActive));
+    } catch {}
+    await setProductVisibilityInFirestore(nextActive, RDZN1_BLACKOUTS_PRODUCT.id);
+    addToast(
+      nextActive ? 'Product Live' : 'Product Removed',
+      nextActive
+        ? 'RDZN1 BLACKOUTS are now live in Collection.'
+        : 'RDZN1 BLACKOUTS have been removed from Collection.'
     );
   };
 
@@ -359,7 +434,7 @@ export default function App() {
   };
 
   const handleAddToCart = (product: Product, size: GloveSize, quantity: number = 1): boolean => {
-    const prodInv = inventories[product.id] || { S: 2, M: 0, L: 0 };
+    const prodInv = inventories[product.id] || getDefaultStockForProduct(product.id);
     const stockAvailable = prodInv[size] !== undefined ? prodInv[size] : 0;
     if (stockAvailable <= 0) {
       addToast('Size Sold Out', `Size ${size} is currently sold out and cannot be purchased.`);
@@ -409,7 +484,7 @@ export default function App() {
   };
 
   const handleBuyNow = (product: Product, size: GloveSize, quantity: number = 1) => {
-    const prodInv = inventories[product.id] || { S: 2, M: 0, L: 0 };
+    const prodInv = inventories[product.id] || getDefaultStockForProduct(product.id);
     const stockAvailable = prodInv[size] !== undefined ? prodInv[size] : 0;
     if (stockAvailable <= 0) {
       addToast('Size Sold Out', `Size ${size} is sold out. Please select another size.`);
@@ -428,7 +503,7 @@ export default function App() {
           if (item.cartItemId === cartItemId) {
             const newQty = item.quantity + delta;
             if (newQty <= 0) return null;
-            const prodInv = inventories[item.product.id] || { S: 2, M: 0, L: 0 };
+            const prodInv = inventories[item.product.id] || getDefaultStockForProduct(item.product.id);
             const stockAvailable = prodInv[item.selectedSize] !== undefined ? prodInv[item.selectedSize] : 99;
             if (delta > 0 && newQty > stockAvailable) {
               addToast('Maximum Stock Reached', `Only ${stockAvailable} pair${stockAvailable === 1 ? '' : 's'} available in Size ${item.selectedSize}.`);
@@ -478,6 +553,17 @@ export default function App() {
       addToast('5% Discount Applied', 'Code OCI5 applied: 5% off your order!');
       return true;
     }
+    if (clean === 'FRIDAY10') {
+      const endMs = new Date(2026, 10, 29, 23, 59, 59).getTime();
+      if (Date.now() > endMs) {
+        addToast('Black Friday Ended', 'Code FRIDAY10 expired on Sunday 29 Nov at 11:59 PM.');
+        return false;
+      }
+      setAppliedPromo('FRIDAY10');
+      setDiscountPercentage(10);
+      addToast('Black Friday 10% OFF Applied', 'Code FRIDAY10 applied: 10% off your order!');
+      return true;
+    }
     if (clean === 'OCI10') {
       setAppliedPromo('OCI10');
       setDiscountPercentage(10);
@@ -492,6 +578,23 @@ export default function App() {
     setDiscountPercentage(0);
     addToast('Discount Removed', 'Standard pricing restored');
   };
+
+  // Automatically remove FRIDAY10 if it was already applied when the Black Friday deadline passes
+  useEffect(() => {
+    if (appliedPromo !== 'FRIDAY10') return;
+    const endMs = new Date(2026, 10, 29, 23, 59, 59).getTime();
+    const remaining = endMs - Date.now();
+    if (remaining <= 0) {
+      setAppliedPromo(null);
+      setDiscountPercentage(0);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setAppliedPromo(null);
+      setDiscountPercentage(0);
+    }, Math.min(remaining + 500, 2147483647));
+    return () => clearTimeout(timer);
+  }, [appliedPromo]);
 
   const handleAddReview = (newRev: Omit<Review, 'id' | 'date' | 'helpfulCount'>) => {
     const created: Review = {
@@ -593,7 +696,7 @@ export default function App() {
           const next = { ...prev };
           order.items.forEach((it) => {
             const pid = it.product?.id || SINGLE_PRODUCT.id;
-            const fallback = pid === RDZN1_WHITEOUTS_PRODUCT.id ? { S: 2, M: 5, L: 6 } : { S: 2, M: 0, L: 0 };
+            const fallback = getDefaultStockForProduct(pid);
             const prodInv = { ...(next[pid] || fallback) };
             const sz = it.selectedSize;
             if (prodInv[sz] !== undefined) {
@@ -641,6 +744,7 @@ export default function App() {
         }}
         currency={currency}
         onCurrencyChange={setCurrency}
+        onApplyPromo={handleApplyPromo}
       />
 
       {/* Page Routing (No long scroll: Loads new page when clicking SHOP NOW) */}
@@ -841,6 +945,8 @@ export default function App() {
         onToggleEliteGloves={handleToggleEliteGloves}
         isRdzn1Active={isRdzn1Active}
         onToggleRdzn1={handleToggleRdzn1}
+        isRdzn1BlackoutsActive={isRdzn1BlackoutsActive}
+        onToggleRdzn1Blackouts={handleToggleRdzn1Blackouts}
       />
 
       {/* Live Chat Support Widget */}
