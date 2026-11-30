@@ -55,7 +55,6 @@ function drawDeterministicBars(
   const endX = x + width;
   ctx.fillStyle = '#000000';
 
-  // Start guard bars
   ctx.fillRect(cursor, y, 8, height);
   cursor += 16;
   ctx.fillRect(cursor, y, 8, height);
@@ -76,7 +75,6 @@ function drawDeterministicBars(
     step++;
   }
 
-  // End guard bars
   ctx.fillRect(endX - 28, y, 8, height);
   ctx.fillRect(endX - 12, y, 8, height);
 }
@@ -84,7 +82,7 @@ function drawDeterministicBars(
 export async function downloadShippingLabel(order: Order): Promise<void> {
   const width = 1200;
   const height = 1800;
-  const pad = 56;
+  const pad = 64;
   const innerWidth = width - pad * 2;
 
   const canvas = document.createElement('canvas');
@@ -105,51 +103,14 @@ export async function downloadShippingLabel(order: Order): Promise<void> {
   ctx.lineWidth = 8;
   ctx.strokeRect(24, 24, width - 48, height - 48);
 
-  // 1. Header Banner
+  // 1. Clean Top Header Bar (no store branding or warehouse info)
   ctx.fillStyle = '#000000';
-  ctx.fillRect(24, 24, width - 48, 170);
+  ctx.fillRect(24, 24, width - 48, 120);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '900 56px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   ctx.textBaseline = 'top';
-  ctx.fillText('OCI SPORTS', pad, 56);
-
-  ctx.font = '600 24px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillStyle = '#E5E7EB';
-  ctx.fillText('Official GAA Matchday Equipment', pad, 124);
-
-  const carrierText = String(order.carrier || order.deliveryMethod || 'TRACKED PARCEL')
-    .toUpperCase()
-    .slice(0, 26);
-  ctx.font = '800 24px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const carrierBadgeWidth = Math.min(460, Math.max(250, ctx.measureText(carrierText).width + 48));
-  const badgeX = width - pad - carrierBadgeWidth;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(badgeX, 62, carrierBadgeWidth, 74);
-  ctx.fillStyle = '#000000';
-  ctx.textAlign = 'center';
-  ctx.fillText(carrierText, badgeX + carrierBadgeWidth / 2, 86);
-  ctx.textAlign = 'left';
-
-  // 2. Sender / Order Reference Row
-  let y = 226;
-  ctx.fillStyle = '#4B5563';
-  ctx.font = '800 22px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('FROM (RETURN ADDRESS):', pad, y);
-
-  ctx.textAlign = 'right';
-  ctx.fillText(`ORDER #${order.orderId}`, width - pad, y);
-  ctx.textAlign = 'left';
-
-  y += 34;
-  ctx.fillStyle = '#111827';
-  ctx.font = '700 28px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('OCI Sports — Dublin Warehouse, Ireland', pad, y);
-
-  y += 36;
-  ctx.fillStyle = '#374151';
-  ctx.font = '500 24px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('contactocisports@gmail.com', pad, y);
+  ctx.font = '900 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText('SHIP TO', pad, 58);
 
   const placedDate = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString('en-IE', {
@@ -158,22 +119,14 @@ export async function downloadShippingLabel(order: Order): Promise<void> {
         year: 'numeric',
       })
     : new Date().toLocaleDateString('en-IE');
+
   ctx.textAlign = 'right';
-  ctx.fillText(`Date: ${placedDate}`, width - pad, y);
+  ctx.font = '700 28px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText(placedDate, width - pad, 66);
   ctx.textAlign = 'left';
 
-  // Heavy divider line
-  y += 52;
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(24, y, width - 48, 6);
-
-  // 3. Recipient / Deliver To Section
-  y += 38;
-  ctx.fillStyle = '#000000';
-  ctx.font = '900 26px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('SHIP TO:', pad, y);
-
-  y += 50;
+  // 2. Recipient / Delivery Address Block
+  let y = 210;
   const sd = order.shippingDetails;
   const fullName = sd?.fullName || order.customerName || 'Valued Customer';
   const addr1 = sd?.addressLine1 || '';
@@ -192,134 +145,107 @@ export async function downloadShippingLabel(order: Order): Promise<void> {
 
   // Customer Full Name
   ctx.fillStyle = '#000000';
-  ctx.font = '900 54px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.font = '900 60px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   for (const line of wrapLines(ctx, fullName, innerWidth)) {
     ctx.fillText(line, pad, y);
-    y += 66;
+    y += 74;
   }
 
-  y += 10;
+  y += 22;
 
   // Address Line 1
   if (addr1) {
-    ctx.font = '700 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.font = '700 48px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     for (const line of wrapLines(ctx, addr1, innerWidth)) {
       ctx.fillText(line, pad, y);
-      y += 56;
+      y += 62;
     }
   }
 
   // Address Line 2
   if (addr2) {
-    ctx.font = '600 40px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.font = '600 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     for (const line of wrapLines(ctx, addr2, innerWidth)) {
-      ctx.fillText(line, pad, y);
-      y += 52;
-    }
-  }
-
-  // Town / City & County
-  if (cityCountyLine) {
-    ctx.font = '700 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    for (const line of wrapLines(ctx, cityCountyLine, innerWidth)) {
       ctx.fillText(line, pad, y);
       y += 58;
     }
   }
 
-  y += 18;
+  // Town / City & County
+  if (cityCountyLine) {
+    ctx.font = '700 48px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    for (const line of wrapLines(ctx, cityCountyLine, innerWidth)) {
+      ctx.fillText(line, pad, y);
+      y += 64;
+    }
+  }
+
+  y += 28;
 
   // Prominent Eircode / Postcode Box
   if (eircode) {
-    ctx.font = '900 56px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-    const eirWidth = Math.min(innerWidth, Math.max(360, ctx.measureText(eircode).width + 64));
+    ctx.font = '900 62px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    const eirWidth = Math.min(innerWidth, Math.max(380, ctx.measureText(eircode).width + 72));
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 6;
-    ctx.strokeRect(pad, y, eirWidth, 92);
+    ctx.strokeRect(pad, y, eirWidth, 102);
     ctx.fillStyle = '#000000';
-    ctx.fillText(eircode, pad + 32, y + 18);
-    y += 116;
+    ctx.fillText(eircode, pad + 36, y + 20);
+    y += 134;
   }
 
   // Country
   ctx.fillStyle = '#000000';
-  ctx.font = '900 40px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.font = '900 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   ctx.fillText(country.toUpperCase(), pad, y);
-  y += 58;
+  y += 68;
 
   // Phone number for courier
   if (phone) {
     ctx.fillStyle = '#1F2937';
-    ctx.font = '700 32px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.font = '700 34px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.fillText(`TEL: ${phone}`, pad, y);
-    y += 48;
+    y += 56;
   }
 
-  // 4. Packing & Contents Check Section (above barcode)
-  const contentsTop = Math.max(y + 24, 1210);
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(24, contentsTop, width - 48, 5);
-
-  let cy = contentsTop + 28;
-  ctx.fillStyle = '#4B5563';
-  ctx.font = '800 22px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('PARCEL CONTENTS (PACKING CHECK):', pad, cy);
-  cy += 38;
-
-  ctx.fillStyle = '#000000';
-  ctx.font = '700 28px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const itemsList = Array.isArray(order.items) && order.items.length > 0
-    ? order.items
-    : [];
-
-  for (const item of itemsList.slice(0, 4)) {
-    const qty = item.quantity || 1;
-    const name = item.product?.name || 'OCI Match Gloves';
-    const size = item.selectedSize || 'Standard';
-    const foil = item.personalization?.enabled
-      ? ` [Foil: "${item.personalization.text}"]`
-      : '';
-    const lineText = `• ${qty}x ${name} — SIZE ${size}${foil}`;
-    for (const wrapped of wrapLines(ctx, lineText, innerWidth)) {
-      if (cy < 1475) {
-        ctx.fillText(wrapped, pad, cy);
-        cy += 36;
-      }
-    }
-  }
-
+  // Optional delivery instructions (no item contents)
   const deliveryNote = (order.notes || sd?.deliveryNote || '').trim();
-  if (deliveryNote && cy < 1465) {
-    cy += 6;
+  if (deliveryNote) {
+    y += 28;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(pad, y, innerWidth, 3);
+    y += 24;
     ctx.fillStyle = '#374151';
-    ctx.font = '600 24px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    for (const wrapped of wrapLines(ctx, `NOTE: ${deliveryNote}`, innerWidth).slice(0, 2)) {
-      if (cy < 1485) {
-        ctx.fillText(wrapped, pad, cy);
-        cy += 32;
+    ctx.font = '700 26px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    for (const wrapped of wrapLines(ctx, `DELIVERY NOTE: ${deliveryNote}`, innerWidth).slice(0, 3)) {
+      if (y < 1460) {
+        ctx.fillText(wrapped, pad, y);
+        y += 36;
       }
     }
   }
 
-  // 5. Bottom Barcode & Tracking Footer
+  // 3. Bottom Barcode Footer
   const footerTop = 1520;
   ctx.fillStyle = '#000000';
   ctx.fillRect(24, footerTop, width - 48, 5);
 
-  const barSeed = order.trackingNumber || order.orderId || 'OCI-ORDER';
-  drawDeterministicBars(ctx, barSeed, 140, footerTop + 34, width - 280, 130);
+  const barSeed = order.trackingNumber || order.orderId || 'PARCEL-LABEL';
+  drawDeterministicBars(ctx, barSeed, 140, footerTop + 36, width - 280, 130);
 
   ctx.fillStyle = '#000000';
   ctx.font = '800 30px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
   ctx.textAlign = 'center';
   const footerCode = order.trackingNumber
-    ? `TRACKING: ${order.trackingNumber}  •  ORDER #${order.orderId}`
-    : `ORDER #${order.orderId}`;
-  ctx.fillText(footerCode, width / 2, footerTop + 186);
+    ? `TRACKING: ${order.trackingNumber}`
+    : `REF: #${String(order.orderId || '').replace(/^OCI-/i, '')}`;
+  ctx.fillText(footerCode, width / 2, footerTop + 188);
   ctx.textAlign = 'left';
 
-  const safeOrderId = String(order.orderId || 'order').replace(/[^a-zA-Z0-9_-]/g, '-');
-  const filename = `OCI-Shipping-Label-${safeOrderId}.png`;
+  const safeOrderId = String(order.orderId || 'parcel')
+    .replace(/^OCI-/i, '')
+    .replace(/[^a-zA-Z0-9_-]/g, '-');
+  const filename = `Shipping-Label-${safeOrderId}.png`;
 
   await new Promise<void>((resolve) => {
     canvas.toBlob((blob) => {
