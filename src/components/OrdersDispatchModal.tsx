@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { Order } from '../types';
 import { formatPrice, formatOrderDateTime } from '../utils/formatters';
+import { downloadShippingLabel } from '../utils/shippingLabel';
 import {
   subscribeOrders,
   updateOrderInFirestore,
@@ -148,6 +149,7 @@ export const OrdersDispatchModal: React.FC<OrdersDispatchModalProps> = ({
   // Orders State
   const [orders, setOrders] = useState<Order[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [downloadedLabelId, setDownloadedLabelId] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'orders' | 'gateway'>('orders');
@@ -302,6 +304,15 @@ export const OrdersDispatchModal: React.FC<OrdersDispatchModalProps> = ({
     } catch {}
     setIsLoading(false);
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen && isAuthenticated) {
@@ -492,6 +503,21 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
     navigator.clipboard.writeText(label);
     setCopiedId(order.orderId);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleDownloadLabel = async (order: Order) => {
+    try {
+      await downloadShippingLabel(order);
+      setDownloadedLabelId(order.orderId);
+      setActionNotice(`Shipping label downloaded for #${order.orderId}`);
+      setTimeout(() => {
+        setDownloadedLabelId((curr) => (curr === order.orderId ? null : curr));
+      }, 2500);
+      setTimeout(() => setActionNotice(null), 3500);
+    } catch {
+      setActionNotice('Could not generate shipping label. Please try Copy Label instead.');
+      setTimeout(() => setActionNotice(null), 3500);
+    }
   };
 
   const copyText = (text: string, id: string) => {
@@ -731,11 +757,22 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto animate-fade-in">
+    <div
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] animate-fade-in"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
-        id="orders-dispatch-modal"
-        className="relative w-full max-w-5xl bg-[#0e0e11] border border-zinc-800 rounded-3xl shadow-2xl p-4 sm:p-7 text-white max-h-[94vh] overflow-y-auto flex flex-col font-['Plus_Jakarta_Sans',sans-serif]"
+        className="min-h-full flex items-start sm:items-center justify-center p-2 sm:p-5"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
       >
+        <div
+          id="orders-dispatch-modal"
+          className="relative w-full max-w-5xl bg-[#0e0e11] border border-zinc-800 rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-7 text-white flex flex-col my-1 sm:my-4 font-['Plus_Jakarta_Sans',sans-serif]"
+        >
         {/* ========================================================= */}
         {/* VIEW 1: OWNER PASSCODE SECURITY GATE                      */}
         {/* ========================================================= */}
@@ -1143,7 +1180,7 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
 
             {activeTab === 'gateway' ? (
               /* TAB: PAYPAL PAYMENT GATEWAY CONFIGURATION & STATUS */
-              <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+              <div className="flex-1 space-y-4">
                 {gatewayConfig?.configured ? (
                   <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/50 flex items-start gap-3">
                     <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
@@ -1187,7 +1224,7 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
               </div>
             ) : (
               /* TAB: ORDERS & DISPATCH HUB */
-              <div className="flex-1 flex flex-col space-y-5 overflow-y-auto pr-1">
+              <div className="flex-1 flex flex-col space-y-5">
                 {/* ========================================================= */}
                 {/* 1. DASHBOARD SUMMARY AT THE TOP                           */}
                 {/* ========================================================= */}
@@ -1427,6 +1464,31 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
                                     <span>{currentStatus}</span>
                                   </div>
                                 </div>
+
+                                {/* Direct Shipping Label Download Button */}
+                                <div className="ml-0 sm:ml-2">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">
+                                    Parcel Label
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDownloadLabel(ord)}
+                                    className="mt-0.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#d4af37] hover:bg-[#e5b338] text-black text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shadow-sm"
+                                    title="Download printable shipping label PNG for this parcel"
+                                  >
+                                    {downloadedLabelId === ord.orderId ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Saved</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Download className="w-3.5 h-3.5" />
+                                        <span>Download Label</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
                               </div>
 
                               {/* Dates: Purchased & Last Updated */}
@@ -1550,29 +1612,51 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
 
                             {/* DELIVERY ADDRESS */}
                             <div className="space-y-2">
-                              <div className="flex items-center justify-between">
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
                                 <div className="flex items-center gap-1.5 text-[#d4af37] font-bold text-xs uppercase tracking-wider">
                                   <MapPin className="w-3.5 h-3.5" />
                                   <span>Delivery Address</span>
                                 </div>
 
-                                <button
-                                  onClick={() => handleCopyLabel(ord)}
-                                  className="text-[11px] text-zinc-400 hover:text-[#d4af37] font-bold flex items-center gap-1 cursor-pointer"
-                                  title="Copy address as courier mailing label"
-                                >
-                                  {copiedId === ord.orderId ? (
-                                    <>
-                                      <Check className="w-3 h-3 text-emerald-400" />
-                                      <span className="text-emerald-400">Copied Label</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-3 h-3" />
-                                      <span>Copy Label</span>
-                                    </>
-                                  )}
-                                </button>
+                                <div className="flex items-center gap-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyLabel(ord)}
+                                    className="text-[11px] text-zinc-400 hover:text-[#d4af37] font-bold flex items-center gap-1 cursor-pointer"
+                                    title="Copy address as text"
+                                  >
+                                    {copiedId === ord.orderId ? (
+                                      <>
+                                        <Check className="w-3 h-3 text-emerald-400" />
+                                        <span className="text-emerald-400">Copied</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3 h-3" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDownloadLabel(ord)}
+                                    className="text-[11px] text-[#d4af37] hover:text-white font-bold flex items-center gap-1 cursor-pointer"
+                                    title="Download printable shipping label"
+                                  >
+                                    {downloadedLabelId === ord.orderId ? (
+                                      <>
+                                        <Check className="w-3 h-3 text-emerald-400" />
+                                        <span className="text-emerald-400">Saved</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Download className="w-3 h-3" />
+                                        <span>Download Label</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
                               </div>
 
                               <div className="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-850 space-y-1.5">
@@ -1963,6 +2047,7 @@ Phone: ${order.shippingDetails?.phone || 'N/A'}`;
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   );
