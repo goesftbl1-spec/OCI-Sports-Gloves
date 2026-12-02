@@ -78,8 +78,8 @@ export const RDZN1_WHITEOUTS_PRODUCT: Product = {
   ],
   sizes: [
     { size: 'S', inStock: true, stockCount: 2 },
-    { size: 'M', inStock: true, stockCount: 5 },
-    { size: 'L', inStock: true, stockCount: 6 }
+    { size: 'M', inStock: true, stockCount: 2 },
+    { size: 'L', inStock: true, stockCount: 4 }
   ],
   colorway: 'White/Gold/Silver',
   bestFor: 'Any Condition, All GAA Matches & Training'
@@ -113,9 +113,9 @@ export const RDZN1_BLACKOUTS_PRODUCT: Product = {
     'Reinforced negative stitching built to last through relentless match play'
   ],
   sizes: [
-    { size: 'S', inStock: true, stockCount: 3 },
-    { size: 'M', inStock: true, stockCount: 2 },
-    { size: 'L', inStock: false, stockCount: 0 }
+    { size: 'S', inStock: false, stockCount: 0 },
+    { size: 'M', inStock: false, stockCount: 0 },
+    { size: 'L', inStock: true, stockCount: 1 }
   ],
   colorway: 'Blackout Stealth',
   bestFor: 'Any Condition, All GAA Matches & Training'

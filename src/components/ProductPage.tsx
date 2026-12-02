@@ -90,10 +90,15 @@ export const ProductPage: React.FC<ProductPageProps> = ({
     (sz) => (sizeStockMap[sz]?.count ?? 0) <= 0
   );
 
-  // When product loads, ensure in-stock size (S) is selected by default
+  // When product loads or stock updates, ensure an in-stock size is selected by default
   useEffect(() => {
-    if (sizeStockMap['S']?.count > 0 && (sizeStockMap[selectedSize]?.count ?? 0) <= 0) {
-      setSelectedSize('S');
+    if ((sizeStockMap[selectedSize]?.count ?? 0) <= 0) {
+      const firstAvailable = (['S', 'M', 'L'] as GloveSize[]).find(
+        (sz) => (sizeStockMap[sz]?.count ?? 0) > 0
+      );
+      if (firstAvailable) {
+        setSelectedSize(firstAvailable);
+      }
     }
   }, [sizeStockMap]);
 

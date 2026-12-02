@@ -282,13 +282,13 @@ const DEFAULT_INVENTORY: Record<string, SizeInventory> = {
   },
   "rdzn1-whiteouts": {
     S: 2,
-    M: 5,
-    L: 6,
+    M: 2,
+    L: 4,
   },
   "rdzn1-blackouts": {
-    S: 3,
-    M: 2,
-    L: 0,
+    S: 0,
+    M: 0,
+    L: 1,
   },
 };
 

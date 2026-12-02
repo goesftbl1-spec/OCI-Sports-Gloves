@@ -55,10 +55,10 @@ export default function App() {
 
   const getDefaultStockForProduct = (productId?: string): Record<GloveSize, number> => {
     if (productId === RDZN1_WHITEOUTS_PRODUCT.id) {
-      return { S: 2, M: 5, L: 6 } as Record<GloveSize, number>;
+      return { S: 2, M: 2, L: 4 } as Record<GloveSize, number>;
     }
     if (productId === RDZN1_BLACKOUTS_PRODUCT.id) {
-      return { S: 3, M: 2, L: 0 } as Record<GloveSize, number>;
+      return { S: 0, M: 0, L: 1 } as Record<GloveSize, number>;
     }
     return { S: 2, M: 0, L: 0 } as Record<GloveSize, number>;
   };
@@ -66,16 +66,25 @@ export default function App() {
   // Per-product inventory tracking
   const [inventories, setInventories] = useState<Record<string, Record<GloveSize, number>>>(() => {
     const defaultEliteStock = { S: 2, M: 0, L: 0 } as Record<GloveSize, number>;
-    const defaultRdzn1Stock = { S: 2, M: 5, L: 6 } as Record<GloveSize, number>;
-    const defaultRdzn1BlackoutsStock = { S: 3, M: 2, L: 0 } as Record<GloveSize, number>;
+    const defaultRdzn1Stock = { S: 2, M: 2, L: 4 } as Record<GloveSize, number>;
+    const defaultRdzn1BlackoutsStock = { S: 0, M: 0, L: 1 } as Record<GloveSize, number>;
     try {
-      const savedAll = localStorage.getItem('oci_inventories_v8');
+      const savedAll = localStorage.getItem('oci_inventories_v9');
       if (savedAll) {
         const parsed = JSON.parse(savedAll);
         return {
           [RDZN1_WHITEOUTS_PRODUCT.id]: parsed[RDZN1_WHITEOUTS_PRODUCT.id] || { ...defaultRdzn1Stock },
           [RDZN1_BLACKOUTS_PRODUCT.id]: parsed[RDZN1_BLACKOUTS_PRODUCT.id] || { ...defaultRdzn1BlackoutsStock },
           [SINGLE_PRODUCT.id]: parsed[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
+        };
+      }
+      const savedV8 = localStorage.getItem('oci_inventories_v8');
+      if (savedV8) {
+        const parsedV8 = JSON.parse(savedV8);
+        return {
+          [RDZN1_WHITEOUTS_PRODUCT.id]: { ...defaultRdzn1Stock },
+          [RDZN1_BLACKOUTS_PRODUCT.id]: { ...defaultRdzn1BlackoutsStock },
+          [SINGLE_PRODUCT.id]: parsedV8[SINGLE_PRODUCT.id] || { ...defaultEliteStock },
         };
       }
       const savedV7 = localStorage.getItem('oci_inventories_v7');
@@ -148,14 +157,14 @@ export default function App() {
         setInventories((prev) => ({
           ...prev,
           [RDZN1_WHITEOUTS_PRODUCT.id]: {
-            ...(prev[RDZN1_WHITEOUTS_PRODUCT.id] || { S: 2, M: 5, L: 6 }),
+            ...(prev[RDZN1_WHITEOUTS_PRODUCT.id] || { S: 2, M: 2, L: 4 }),
             S: typeof liveInv.S === 'number' ? liveInv.S : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.S ?? 2),
-            M: typeof liveInv.M === 'number' ? liveInv.M : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.M ?? 5),
-            L: typeof liveInv.L === 'number' ? liveInv.L : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.L ?? 6),
+            M: typeof liveInv.M === 'number' ? liveInv.M : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.M ?? 2),
+            L: typeof liveInv.L === 'number' ? liveInv.L : (prev[RDZN1_WHITEOUTS_PRODUCT.id]?.L ?? 4),
           } as Record<GloveSize, number>,
         }));
       },
-      { defaultStock: { S: 2, M: 5, L: 6 }, defaultVisible: true, stockVersion: 3 }
+      { defaultStock: { S: 2, M: 2, L: 4 }, defaultVisible: true, stockVersion: 4 }
     );
 
     const unsubRdzn1BlackoutsInv = subscribeProductInventory(
@@ -164,14 +173,14 @@ export default function App() {
         setInventories((prev) => ({
           ...prev,
           [RDZN1_BLACKOUTS_PRODUCT.id]: {
-            ...(prev[RDZN1_BLACKOUTS_PRODUCT.id] || { S: 3, M: 2, L: 0 }),
-            S: typeof liveInv.S === 'number' ? liveInv.S : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.S ?? 3),
-            M: typeof liveInv.M === 'number' ? liveInv.M : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.M ?? 2),
-            L: typeof liveInv.L === 'number' ? liveInv.L : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.L ?? 0),
+            ...(prev[RDZN1_BLACKOUTS_PRODUCT.id] || { S: 0, M: 0, L: 1 }),
+            S: typeof liveInv.S === 'number' ? liveInv.S : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.S ?? 0),
+            M: typeof liveInv.M === 'number' ? liveInv.M : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.M ?? 0),
+            L: typeof liveInv.L === 'number' ? liveInv.L : (prev[RDZN1_BLACKOUTS_PRODUCT.id]?.L ?? 1),
           } as Record<GloveSize, number>,
         }));
       },
-      { defaultStock: { S: 3, M: 2, L: 0 }, defaultVisible: true, stockVersion: 1 }
+      { defaultStock: { S: 0, M: 0, L: 1 }, defaultVisible: true, stockVersion: 2 }
     );
 
     const unsubEliteInv = subscribeProductInventory(
@@ -245,7 +254,7 @@ export default function App() {
   // Persist inventories state locally
   useEffect(() => {
     try {
-      localStorage.setItem('oci_inventories_v8', JSON.stringify(inventories));
+      localStorage.setItem('oci_inventories_v9', JSON.stringify(inventories));
     } catch (e) {
       console.warn('Could not save inventory to localStorage:', e);
     }
