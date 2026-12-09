@@ -281,7 +281,7 @@ const DEFAULT_INVENTORY: Record<string, SizeInventory> = {
     L: 0,
   },
   "rdzn1-whiteouts": {
-    S: 2,
+    S: 1,
     M: 2,
     L: 4,
   },

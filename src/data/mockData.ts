@@ -77,7 +77,7 @@ export const RDZN1_WHITEOUTS_PRODUCT: Product = {
     'Reinforced negative stitching built to last through relentless match play'
   ],
   sizes: [
-    { size: 'S', inStock: true, stockCount: 2 },
+    { size: 'S', inStock: true, stockCount: 1 },
     { size: 'M', inStock: true, stockCount: 2 },
     { size: 'L', inStock: true, stockCount: 4 }
   ],

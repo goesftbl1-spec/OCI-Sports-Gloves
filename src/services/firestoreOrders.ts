@@ -55,9 +55,9 @@ function getProductDefaults(safeId: string): {
 } {
   if (safeId === RDZN1_DOC_ID) {
     return {
-      defaultStock: { S: 2, M: 2, L: 4 },
+      defaultStock: { S: 1, M: 2, L: 4 },
       defaultVisible: true,
-      stockVersion: 4,
+      stockVersion: 5,
     };
   }
   if (safeId === RDZN1_BLACKOUTS_DOC_ID) {
