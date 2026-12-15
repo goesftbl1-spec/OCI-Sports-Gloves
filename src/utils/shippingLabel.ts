@@ -79,11 +79,30 @@ function drawDeterministicBars(
   ctx.fillRect(endX - 12, y, 8, height);
 }
 
+const SANS_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
+interface BlockLayoutItem {
+  type: 'text' | 'box' | 'rule';
+  lines?: string[];
+  font?: string;
+  color?: string;
+  lineHeight?: number;
+  spaceAfter?: number;
+  boxText?: string;
+  boxWidth?: number;
+  boxHeight?: number;
+}
+
 export async function downloadShippingLabel(order: Order): Promise<void> {
   const width = 1200;
   const height = 1800;
-  const pad = 64;
+  const pad = 52;
   const innerWidth = width - pad * 2;
+  const headerBottom = 152;
+  const footerTop = 1560;
+  const contentStartY = headerBottom + 36;
+  const maxContentY = footerTop - 28;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -103,14 +122,14 @@ export async function downloadShippingLabel(order: Order): Promise<void> {
   ctx.lineWidth = 8;
   ctx.strokeRect(24, 24, width - 48, height - 48);
 
-  // 1. Clean Top Header Bar (no store branding or warehouse info)
+  // 1. Clean Top Header Bar
   ctx.fillStyle = '#000000';
-  ctx.fillRect(24, 24, width - 48, 120);
+  ctx.fillRect(24, 24, width - 48, headerBottom - 24);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.textBaseline = 'top';
-  ctx.font = '900 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('SHIP TO', pad, 58);
+  ctx.font = `900 60px ${SANS_FONT}`;
+  ctx.fillText('SHIP TO', pad, 56);
 
   const placedDate = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString('en-IE', {
@@ -121,12 +140,11 @@ export async function downloadShippingLabel(order: Order): Promise<void> {
     : new Date().toLocaleDateString('en-IE');
 
   ctx.textAlign = 'right';
-  ctx.font = '700 28px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(placedDate, width - pad, 66);
+  ctx.font = `800 38px ${SANS_FONT}`;
+  ctx.fillText(placedDate, width - pad, 68);
   ctx.textAlign = 'left';
 
-  // 2. Recipient / Delivery Address Block
-  let y = 210;
+  // 2. Prepare Recipient / Delivery Address Data
   const sd = order.shippingDetails;
   const fullName = sd?.fullName || order.customerName || 'Valued Customer';
   const addr1 = sd?.addressLine1 || '';
@@ -142,104 +160,140 @@ export async function downloadShippingLabel(order: Order): Promise<void> {
   const cityCountyLine = [city, countyFormatted].filter(Boolean).join(', ');
   const eircode = (sd?.eircodePostcode || '').trim().toUpperCase();
   const phone = (sd?.phone || '').trim();
-
-  // Customer Full Name
-  ctx.fillStyle = '#000000';
-  ctx.font = '900 60px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  for (const line of wrapLines(ctx, fullName, innerWidth)) {
-    ctx.fillText(line, pad, y);
-    y += 74;
-  }
-
-  y += 22;
-
-  // Address Line 1
-  if (addr1) {
-    ctx.font = '700 48px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    for (const line of wrapLines(ctx, addr1, innerWidth)) {
-      ctx.fillText(line, pad, y);
-      y += 62;
-    }
-  }
-
-  // Address Line 2
-  if (addr2) {
-    ctx.font = '600 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    for (const line of wrapLines(ctx, addr2, innerWidth)) {
-      ctx.fillText(line, pad, y);
-      y += 58;
-    }
-  }
-
-  // Town / City & County
-  if (cityCountyLine) {
-    ctx.font = '700 48px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    for (const line of wrapLines(ctx, cityCountyLine, innerWidth)) {
-      ctx.fillText(line, pad, y);
-      y += 64;
-    }
-  }
-
-  y += 28;
-
-  // Prominent Eircode / Postcode Box
-  if (eircode) {
-    ctx.font = '900 62px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-    const eirWidth = Math.min(innerWidth, Math.max(380, ctx.measureText(eircode).width + 72));
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(pad, y, eirWidth, 102);
-    ctx.fillStyle = '#000000';
-    ctx.fillText(eircode, pad + 36, y + 20);
-    y += 134;
-  }
-
-  // Country
-  ctx.fillStyle = '#000000';
-  ctx.font = '900 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(country.toUpperCase(), pad, y);
-  y += 68;
-
-  // Phone number for courier
-  if (phone) {
-    ctx.fillStyle = '#1F2937';
-    ctx.font = '700 34px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-    ctx.fillText(`TEL: ${phone}`, pad, y);
-    y += 56;
-  }
-
-  // Optional delivery instructions (no item contents)
   const deliveryNote = (order.notes || sd?.deliveryNote || '').trim();
-  if (deliveryNote) {
-    y += 28;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(pad, y, innerWidth, 3);
-    y += 24;
-    ctx.fillStyle = '#374151';
-    ctx.font = '700 26px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    for (const wrapped of wrapLines(ctx, `DELIVERY NOTE: ${deliveryNote}`, innerWidth).slice(0, 3)) {
-      if (y < 1460) {
-        ctx.fillText(wrapped, pad, y);
-        y += 36;
+
+  // Build scaled layout and pick the largest scale that fits comfortably above the barcode
+  const buildLayout = (scale: number): { items: BlockLayoutItem[]; totalHeight: number } => {
+    const items: BlockLayoutItem[] = [];
+    let totalHeight = 0;
+
+    const addTextBlock = (
+      text: string,
+      weight: number,
+      baseSize: number,
+      fontFamily: string,
+      color: string,
+      lineRatio: number,
+      spaceAfter: number
+    ) => {
+      if (!text) return;
+      const size = Math.round(baseSize * scale);
+      const font = `${weight} ${size}px ${fontFamily}`;
+      ctx.font = font;
+      const lines = wrapLines(ctx, text, innerWidth);
+      if (lines.length === 0) return;
+      const lineHeight = Math.round(size * lineRatio);
+      const gap = Math.round(spaceAfter * scale);
+      items.push({ type: 'text', lines, font, color, lineHeight, spaceAfter: gap });
+      totalHeight += lines.length * lineHeight + gap;
+    };
+
+    // Recipient Name (Extra Large)
+    addTextBlock(fullName, 900, 90, SANS_FONT, '#000000', 1.15, 22);
+
+    // Address Line 1
+    addTextBlock(addr1, 800, 72, SANS_FONT, '#000000', 1.18, 12);
+
+    // Address Line 2
+    addTextBlock(addr2, 700, 66, SANS_FONT, '#000000', 1.18, 12);
+
+    // City & County
+    addTextBlock(cityCountyLine, 800, 72, SANS_FONT, '#000000', 1.18, 28);
+
+    // Prominent Eircode / Postcode Box
+    if (eircode) {
+      const eirSize = Math.round(92 * scale);
+      const font = `900 ${eirSize}px ${MONO_FONT}`;
+      ctx.font = font;
+      const padX = Math.round(44 * scale);
+      const boxWidth = Math.min(innerWidth, Math.max(Math.round(440 * scale), ctx.measureText(eircode).width + padX * 2));
+      const boxHeight = Math.round(eirSize * 1.45);
+      const gap = Math.round(32 * scale);
+      items.push({
+        type: 'box',
+        boxText: eircode,
+        font,
+        color: '#000000',
+        boxWidth,
+        boxHeight,
+        spaceAfter: gap,
+      });
+      totalHeight += boxHeight + gap;
+    }
+
+    // Country
+    addTextBlock(country.toUpperCase(), 900, 66, SANS_FONT, '#000000', 1.18, 20);
+
+    // Phone Number
+    if (phone) {
+      addTextBlock(`TEL: ${phone}`, 800, 52, MONO_FONT, '#111827', 1.2, 22);
+    }
+
+    // Optional Delivery Note
+    if (deliveryNote) {
+      const ruleGap = Math.round(22 * scale);
+      items.push({ type: 'rule', spaceAfter: ruleGap });
+      totalHeight += 4 + ruleGap;
+      addTextBlock(`NOTE: ${deliveryNote}`, 700, 44, SANS_FONT, '#1F2937', 1.22, 10);
+    }
+
+    return { items, totalHeight };
+  };
+
+  const availableHeight = maxContentY - contentStartY;
+  let chosenLayout = buildLayout(1);
+  for (const s of [1, 0.92, 0.85, 0.78, 0.72, 0.65]) {
+    const attempt = buildLayout(s);
+    chosenLayout = attempt;
+    if (attempt.totalHeight <= availableHeight) {
+      break;
+    }
+  }
+
+  // Draw the address layout blocks
+  let y = contentStartY;
+  for (const item of chosenLayout.items) {
+    if (item.type === 'text' && item.lines && item.font && item.lineHeight) {
+      ctx.fillStyle = item.color || '#000000';
+      ctx.font = item.font;
+      for (const line of item.lines) {
+        if (y + item.lineHeight <= maxContentY) {
+          ctx.fillText(line, pad, y);
+        }
+        y += item.lineHeight;
       }
+      y += item.spaceAfter || 0;
+    } else if (item.type === 'box' && item.boxText && item.font && item.boxWidth && item.boxHeight) {
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(pad, y, item.boxWidth, item.boxHeight);
+      ctx.fillStyle = item.color || '#000000';
+      ctx.font = item.font;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(item.boxText, pad + Math.round((item.boxWidth - ctx.measureText(item.boxText).width) / 2), y + item.boxHeight / 2 + 2);
+      ctx.textBaseline = 'top';
+      y += item.boxHeight + (item.spaceAfter || 0);
+    } else if (item.type === 'rule') {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(pad, y, innerWidth, 4);
+      y += 4 + (item.spaceAfter || 0);
     }
   }
 
   // 3. Bottom Barcode Footer
-  const footerTop = 1520;
   ctx.fillStyle = '#000000';
   ctx.fillRect(24, footerTop, width - 48, 5);
 
   const barSeed = order.trackingNumber || order.orderId || 'PARCEL-LABEL';
-  drawDeterministicBars(ctx, barSeed, 140, footerTop + 36, width - 280, 130);
+  drawDeterministicBars(ctx, barSeed, 140, footerTop + 26, width - 280, 108);
 
   ctx.fillStyle = '#000000';
-  ctx.font = '800 30px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+  ctx.font = `900 38px ${MONO_FONT}`;
   ctx.textAlign = 'center';
   const footerCode = order.trackingNumber
     ? `TRACKING: ${order.trackingNumber}`
     : `REF: #${String(order.orderId || '').replace(/^OCI-/i, '')}`;
-  ctx.fillText(footerCode, width / 2, footerTop + 188);
+  ctx.fillText(footerCode, width / 2, footerTop + 150);
   ctx.textAlign = 'left';
 
   const safeOrderId = String(order.orderId || 'parcel')
