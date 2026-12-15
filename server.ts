@@ -1,13 +1,14 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const CONTACT_EMAIL = "contactocisports@gmail.com";
 const OWNER_ORDER_EMAILS = [CONTACT_EMAIL, "oisinmcgee631@gmail.com"];
 const serverEmailedOrderIds = new Set<string>();
@@ -691,8 +692,9 @@ const mimeTypes: Record<string, string> = {
 };
 
 app.use((req, res, next) => {
-  if (req.url && /\.(jpeg|jpg|png|webp|svg|mp4|webm|mov)$/i.test(req.url)) {
-    const rawPath = req.url.split("?")[0].replace(/^\//, "");
+  const reqUrlNoQuery = (req.url || "").split("?")[0];
+  if (reqUrlNoQuery && /\.(jpeg|jpg|png|webp|svg|mp4|webm|mov)$/i.test(reqUrlNoQuery)) {
+    const rawPath = reqUrlNoQuery.replace(/^\//, "");
     let urlClean = rawPath;
     try {
       urlClean = decodeURIComponent(rawPath);
@@ -732,7 +734,11 @@ app.use((req, res, next) => {
       res.setHeader("Content-Length", stat.size);
       res.setHeader("Accept-Ranges", "bytes");
       res.setHeader("Cache-Control", "public, max-age=3600");
-      return fs.createReadStream(filePath).pipe(res);
+      const stream = fs.createReadStream(filePath);
+      stream.on("error", () => {
+        if (!res.headersSent) res.status(500).end();
+      });
+      return stream.pipe(res);
     };
 
     for (const p of possiblePaths) {
@@ -1403,7 +1409,6 @@ app.post("/api/paypal/webhook", (req, res) => {
 // ==========================================
 // 6. Store Orders Database API (Owner Protected)
 // ==========================================
-import crypto from "crypto";
 
 const STORE_OWNER_PASSWORD = process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSCODE || "14MCGEEOCI";
 const VALID_PASSWORDS = new Set([STORE_OWNER_PASSWORD, "14MCGEEOCI", "OCI2026"]);
@@ -2167,16 +2172,29 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
+    const cwdDist = path.join(process.cwd(), "dist");
+    const distPath = fs.existsSync(path.join(cwdDist, "index.html"))
+      ? cwdDist
+      : (typeof __dirname !== "undefined" ? __dirname : cwdDist);
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+      if (req.path.startsWith("/api/")) {
+        return res.status(404).json({ error: "API route not found." });
+      }
+      return res.sendFile(path.join(distPath, "index.html"));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`OCI Sports Server running on port ${PORT}`);
+  });
+  server.on("error", (err) => {
+    console.error("Failed to start OCI Sports Server:", err);
+    process.exit(1);
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error("Fatal server startup error:", err);
+  process.exit(1);
+});

@@ -5,6 +5,8 @@ import path from 'path';
 import fs from 'fs';
 import {defineConfig, Plugin} from 'vite';
 
+const ROOT_DIR = import.meta.dirname ?? process.cwd();
+
 function staticImageFallback(): Plugin {
   return {
     name: 'static-image-fallback',
@@ -20,12 +22,12 @@ function staticImageFallback(): Plugin {
           }
           const filename = path.basename(urlClean);
           const possiblePaths = [
-            path.resolve(__dirname, 'public', urlClean),
-            path.resolve(__dirname, urlClean),
-            path.resolve(__dirname, 'src/assets/images', urlClean),
-            path.resolve(__dirname, 'public', filename),
-            path.resolve(__dirname, filename),
-            path.resolve(__dirname, 'src/assets/images', filename),
+            path.resolve(ROOT_DIR, 'public', urlClean),
+            path.resolve(ROOT_DIR, urlClean),
+            path.resolve(ROOT_DIR, 'src/assets/images', urlClean),
+            path.resolve(ROOT_DIR, 'public', filename),
+            path.resolve(ROOT_DIR, filename),
+            path.resolve(ROOT_DIR, 'src/assets/images', filename),
           ];
 
           const mimeTypes: Record<string, string> = {
@@ -75,9 +77,9 @@ function staticImageFallback(): Plugin {
 
           // Case-insensitive check in public/ and src/assets/images/
           const searchDirs = [
-            path.resolve(__dirname, 'public'),
-            path.resolve(__dirname, 'src/assets/images'),
-            path.resolve(__dirname)
+            path.resolve(ROOT_DIR, 'public'),
+            path.resolve(ROOT_DIR, 'src/assets/images'),
+            path.resolve(ROOT_DIR)
           ];
           for (const dir of searchDirs) {
             if (fs.existsSync(dir)) {
@@ -162,7 +164,7 @@ function ordersApiPlugin(): Plugin {
           req.on('end', () => {
             try {
               const { status, dispatchStatus, trackingNumber, carrier, notes } = JSON.parse(body);
-              const filePath = path.resolve(__dirname, 'data/orders.json');
+              const filePath = path.resolve(ROOT_DIR, 'data/orders.json');
               let orders: any[] = [];
               if (fs.existsSync(filePath)) {
                 try {
@@ -208,7 +210,7 @@ function ordersApiPlugin(): Plugin {
           req.on('end', () => {
             try {
               const order = JSON.parse(body);
-              const dataDir = path.resolve(__dirname, 'data');
+              const dataDir = path.resolve(ROOT_DIR, 'data');
               if (!fs.existsSync(dataDir)) {
                 fs.mkdirSync(dataDir, { recursive: true });
               }
@@ -247,7 +249,7 @@ function ordersApiPlugin(): Plugin {
             return res.end(JSON.stringify({ error: 'UNAUTHORIZED', message: 'Authentication required' }));
           }
 
-          const filePath = path.resolve(__dirname, 'data/orders.json');
+          const filePath = path.resolve(ROOT_DIR, 'data/orders.json');
           let orders = [];
           if (fs.existsSync(filePath)) {
             try {
@@ -262,7 +264,7 @@ function ordersApiPlugin(): Plugin {
         }
 
         if (urlClean === '/api/orders' && req.method === 'DELETE') {
-          const filePath = path.resolve(__dirname, 'data/orders.json');
+          const filePath = path.resolve(ROOT_DIR, 'data/orders.json');
           fs.writeFileSync(filePath, '[]', 'utf-8');
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({ success: true, orders: [] }));
@@ -280,7 +282,7 @@ export default defineConfig(() => {
     plugins: [cloudflare(), react(), tailwindcss(), staticImageFallback(), ordersApiPlugin()],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(ROOT_DIR, '.'),
       },
     },
     server: {
