@@ -2164,7 +2164,15 @@ app.post("/api/chat", async (req, res) => {
 // 7. Frontend Serving (Vite dev or production)
 // ==========================================
 async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
+  const isBundledServer =
+    (typeof __filename !== "undefined" && __filename.endsWith("server.cjs")) ||
+    Boolean(process.argv[1] && process.argv[1].endsWith("server.cjs"));
+  const isProduction = process.env.NODE_ENV === "production" || isBundledServer;
+  if (isProduction && !process.env.NODE_ENV) {
+    process.env.NODE_ENV = "production";
+  }
+
+  if (!isProduction) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
