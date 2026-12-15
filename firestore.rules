@@ -14,6 +14,10 @@ service cloud.firestore {
       return request.resource.data;
     }
 
+    function existing() {
+      return resource.data;
+    }
+
     // Connection Check
     match /test/{docId} {
       allow read: if docId == 'connection';

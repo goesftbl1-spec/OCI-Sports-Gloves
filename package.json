@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && rm -f dist/_redirects public/_redirects && node -e \"const fs=require('fs');const c=JSON.parse(fs.readFileSync('wrangler.jsonc','utf8'));c.assets.directory='.';fs.writeFileSync('dist/wrangler.json',JSON.stringify(c,null,2));const ai='dist/.assetsignore';const cur=fs.existsSync(ai)?fs.readFileSync(ai,'utf8'):'';const lines=new Set(cur.split(String.fromCharCode(10)).map(s=>s.trim()).filter(Boolean));lines.add('server.cjs');lines.add('server.cjs.map');fs.writeFileSync(ai,[...lines,''].join(String.fromCharCode(10)));\"",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && node scripts/postbuild.mjs",
     "deploy": "npm run build && wrangler deploy",
-    "start": "NODE_ENV=production node dist/server.cjs",
+    "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
@@ -27,6 +27,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "dotenv": "^17.2.3",
+    "esbuild": "^0.28.0",
     "express": "^4.21.2",
     "firebase": "^12.19.0",
     "lucide-react": "^0.546.0",
@@ -42,7 +43,6 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
