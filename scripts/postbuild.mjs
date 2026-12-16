@@ -4,12 +4,13 @@ import path from 'path';
 const root = process.cwd();
 const distDir = path.join(root, 'dist');
 
-for (const redirectsPath of [
+for (const strayPath of [
   path.join(distDir, '_redirects'),
   path.join(root, 'public', '_redirects'),
+  path.join(distDir, 'assets', 'aistudio', '.gitignore'),
 ]) {
-  if (fs.existsSync(redirectsPath)) {
-    fs.unlinkSync(redirectsPath);
+  if (fs.existsSync(strayPath)) {
+    fs.unlinkSync(strayPath);
   }
 }
 

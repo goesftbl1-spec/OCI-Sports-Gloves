@@ -750,6 +750,10 @@ app.use((req, res, next) => {
   next();
 });
 
+app.get("/health", (_req, res) => {
+  res.status(200).json({ ok: true });
+});
+
 // ==========================================
 // 1. PayPal Public Configuration Endpoint
 // ==========================================

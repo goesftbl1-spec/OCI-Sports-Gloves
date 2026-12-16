@@ -16,10 +16,10 @@
     "lint": "tsc --noEmit"
   },
   "optionalDependencies": {
-    "@rolldown/binding-linux-x64-gnu": "1.2.10",
-    "@rolldown/binding-linux-x64-musl": "1.2.10",
-    "@rolldown/binding-linux-arm64-gnu": "1.2.10",
-    "@rolldown/binding-linux-arm64-musl": "1.2.10"
+    "@rolldown/binding-linux-x64-gnu": "1.5.0",
+    "@rolldown/binding-linux-x64-musl": "1.5.0",
+    "@rolldown/binding-linux-arm64-gnu": "1.5.0",
+    "@rolldown/binding-linux-arm64-musl": "1.5.0"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
